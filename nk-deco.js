@@ -7,7 +7,7 @@
    ?xmas=1 / ?xmas=0 で強制ON/OFF（確認用）。localStorage は使わない。 */
 (function () {
   'use strict';
-  if (window.__nkDeco) return; window.__nkDeco = { pets: function () { return pets; }, top: function () { return petTop; }, parts: function () { return PARTS; }, acts: function () { return Object.keys(ACTS); }, start: function (k, n) { startAct(pets[k], n); }, greet: function () { return GREET_ON; }, season: function () { return XM; }, day: function () { return DAY; }, gift: function () { return GIFT; }, climb: function () { return climbAnim; }, slip: function () { var tg = climbTarget(); if (climbAnim.y == null) climbAnim.y = tg.y; startSlip(tg); if (climbAnim.mode === 'slip') { climbAnim.t = climbAnim.dur * 0.45; stepClimb(0, tg); } }, story: function () { return pets ? { t: pets.storyT, ready: pets.ready, len: 24, dog: { x: pets.dog.x, dir: pets.dog.dir, vx: pets.dog.vx, act: pets.dog.act, j: pets.dog.j, rot: pets.dog.rot }, cat: { x: pets.cat.x, dir: pets.cat.dir, vx: pets.cat.vx, act: pets.cat.act, j: pets.cat.j, rot: pets.cat.rot } } : null; }, replay: function (T) {
+  if (window.__nkDeco) return; window.__nkDeco = { pets: function () { return pets; }, top: function () { return petTop; }, parts: function () { return PARTS; }, acts: function () { return Object.keys(ACTS); }, start: function (k, n) { startAct(pets[k], n); }, greet: function () { return GREET_ON; }, season: function () { return XM; }, day: function () { return DAY; }, gift: function () { return GIFT; }, climb: function () { return climbAnim; }, santaAt: function (clock) { window.__nkDecoHold = true; santaClock = clock; wallAt = -1e9; drawSantaLayer(0); return { cur: santaCur, box: santaBox() }; }, santaBox: function () { return santaBox(); }, santa: function () { return santaCur; }, story: function () { return pets ? { t: pets.storyT, ready: pets.ready, len: 24, dog: { x: pets.dog.x, dir: pets.dog.dir, vx: pets.dog.vx, act: pets.dog.act, j: pets.dog.j, rot: pets.dog.rot }, cat: { x: pets.cat.x, dir: pets.cat.dir, vx: pets.cat.vx, act: pets.cat.act, j: pets.cat.j, rot: pets.cat.rot } } : null; }, replay: function (T) {
     window.__nkDecoHold = true;
     if (!pets) return null;
     T = Math.max(0, T || 0);
@@ -17,6 +17,22 @@
     if (T - pets._simT > 0.0005) { stepStory(T - pets._simT); pets._simT = T; }
     drawPets();
     return this.story();
+  }, lane: function () { return lane(); }, gap: function () { return measureGap(); }, gapFix: function () { return gapFix; },
+  gapScan: function (o) {
+    o = o || {}; window.__nkDecoHold = true; var dt = 1 / 60, min = 1e9, at = null, n = 0, i;
+    if (!o.act) { placeStoryStart(); pets._simT = 0; }
+    var total = o.secs || 48;
+    if (o.act) {
+      placeStoryStart(); pets._simT = 0;
+      var T0 = o.at || 0; while (pets.storyT < T0) { stepStory(dt); }
+      startAct(pets[o.who || 'dog'], o.act); total = (ACTS[o.act].d > 20 ? 6 : ACTS[o.act].d) + 3;
+    }
+    gapFix = 0;
+    for (i = 0; i * dt < total; i++) {
+      stepPets(dt);
+      if (i % 3 === 0) { var g = measureGap(); n++; if (g < min) { min = g; at = { i: i, t: +(i * dt).toFixed(2), story: +pets.storyT.toFixed(2), d: Math.round(pets.dog.x), c: Math.round(pets.cat.x) }; } }
+    }
+    return { min: +min.toFixed(1), at: at, samples: n, fixes: gapFix };
   }, boxes: function () {
       var hatsB = hats.filter(function (h) { return h.style.display !== 'none'; }).map(function (h) { return h.getBoundingClientRect(); });
       var badge = null;
@@ -40,8 +56,7 @@
     } catch (e) { return [0, 0]; }
   }
   var dayParam = (function () { var m = /[?&]xmasday=(\d{1,2})/.exec(location.search); return m ? Math.max(1, Math.min(26, +m[1])) : 0; })();
-  var FORCE_SLIP = /[?&]slip=1(?:&|$)/.test(location.search);
-  function inSeason() { var f = xmasForce(); if (f !== null) return f; if (dayParam) return true; var md = jstMD(); return md[0] === 12 && md[1] >= 1 && md[1] <= 26; }
+    function inSeason() { var f = xmasForce(); if (f !== null) return f; if (dayParam) return true; var md = jstMD(); return md[0] === 12 && md[1] >= 1 && md[1] <= 26; }
   function inGreet() {
     var f = xmasForce(); if (f === false) return false;
     if (dayParam) return dayParam >= 24 && dayParam <= 26;
@@ -356,8 +371,8 @@
   A('sleep', 3.2, function (p, u) { p.sy = u < 0.88 ? 0.62 : 0.62 + 0.38 * ease((u - 0.88) / 0.12); p.eyes = 1; p.wagK = 0.2; if (Math.floor(p.t / 0.8) > p.ph2) { p.ph2 = Math.floor(p.t / 0.8); emit('z', p.x + p.dir * 16, PH - 6 - 22, { vx: p.dir * 6, vy: -12, size: 7 + p.ph2, life: 1.5 }); } });
   A('flip', 0.9, function (p, u, dt) { p.j = 26 * 4 * u * (1 - u); p.rot = -u * 2 * PI; p.x += p.dir * 20 * dt; });
   A('hide', 2.4, function (p, u, o) {
-    p.behind = true; var tx = o.x - o.dir * 9;
-    if (u < 0.3) p.x = p.x0 + (tx - p.x0) * ease(u / 0.3); else if (u < 0.75) { p.x = tx; } else p.x = tx + (p.x0 - tx) * ease((u - 0.75) / 0.25);
+    p.behind = true; var side = p.x0 < o.x ? -1 : 1, tx = o.x + side * (MINC + 6);
+    if (u < 0.3) p.x = p.x0 + (tx - p.x0) * ease(u / 0.3); else if (u < 0.75) { p.x = tx; p.sy = 0.62; p.eyes = 1; } else p.x = tx + (p.x0 - tx) * ease((u - 0.75) / 0.25);
     p.mv = (u < 0.3 || u > 0.75); p.dir = (p.x < o.x ? 1 : -1);
   });
   A('chaseTail', 1.8, function (p, u) { p.sx = Math.cos(u * 10 * PI); p.j = 4 * Math.abs(Math.sin(u * 10 * PI)); p.wagK = 4; p.mv = true; });
@@ -375,7 +390,7 @@
   A('bounce', 1.3, function (p, u) { var s = Math.abs(Math.sin(u * 3 * PI)); p.j = 15 * s; p.sy = 1 - 0.2 * (1 - s) * (1 - s); p.sx = 1 + 0.12 * (1 - s) * (1 - s); });
   A('runOff', 99, function (p, u, o) {
     var lo = 18, hi = W - 18; p.mv = true;
-    if (!p.ph2) { if (!p.aux) { p.aux = (p.x > W / 2) ? -1 : 1; } p.dir = p.aux; p.x += p.dir * 230 * DT; if (p.x <= lo || p.x >= hi) { p.ph2 = 1; p.dir = -p.dir; } }
+    if (!p.ph2) { if (!p.aux) { p.aux = (o && o.x > p.x) ? -1 : 1; } p.dir = p.aux; p.x += p.dir * 230 * DT; if (p.x <= lo || p.x >= hi) { p.ph2 = 1; p.dir = -p.dir; } }
     else { p.x += p.dir * 200 * DT; if ((p.dir > 0 && p.x >= p.x0) || (p.dir < 0 && p.x <= p.x0)) { p.x = p.x0; p.aux = 0; p.t = p.d; } }
     if (p.t > 6) { p.aux = 0; p.t = p.d; }
   }, function (p) { p.aux = 0; });
@@ -391,13 +406,26 @@
     for (i = 0; i < C.length; i++) {
       b = C[i];
       if (b.bottom < bandT - 8 || b.top > bandB + 8) continue;
-      if (b.right < W * 0.5) lo = Math.max(lo, b.right + 16);
-      else hi = Math.min(hi, b.left - 16);
+      if (b.right < W * 0.5) lo = Math.max(lo, b.right + 32);
+      else hi = Math.min(hi, b.left - 32);
     }
-    if (hi - lo < 140) { lo = 26; hi = W - 26; }
+    if (hi - lo < 120) { lo = 26; hi = W - 26; }
+    if (hi - lo > 340) { var ex = (hi - lo - 340) / 2; lo += ex; hi -= ex; }  /* same stage size on every screen */
     return { lo: lo, hi: hi, mid: (lo + hi) * 0.5, span: hi - lo };
   }
   function atX(k) { var L = lane(); return L.lo + L.span * k; }
+  /* Pets never overlap: centres stay at least MINC px apart (sprite half-widths ≈ 26 + 18, plus a clear gap). */
+  var MINC = 72, gapFix = 0;
+  function sepPets(mover, other) {
+    var dx = mover.x - other.x;
+    if (Math.abs(dx) >= MINC) return;
+    var sgn = dx === 0 ? (mover.x < W / 2 ? -1 : 1) : (dx > 0 ? 1 : -1);
+    var nx = other.x + sgn * MINC, L = lane();
+    if (nx < 18 || nx > W - 18) { sgn = -sgn; nx = other.x + sgn * MINC; }
+    mover.x = Math.max(18, Math.min(W - 18, nx));
+    if ((sgn > 0 && mover.vx < 0) || (sgn < 0 && mover.vx > 0)) mover.vx = 0;
+    gapFix++;
+  }
   function easeOut(u) { u = Math.max(0, Math.min(1, u)); return 1 - (1 - u) * (1 - u); }
   function hop(h, peak) { if (h <= 0 || h >= 1) return 0; return (peak || 16) * 4 * h * (1 - h); }
   function blinkTick(p, dt, period) {
@@ -513,9 +541,10 @@
       p.vx = 0;
     }
   }
+  function homeX() { var L = lane(), d = L.lo + Math.min(40, L.span * 0.1); return { d: d, c: d + 104 }; }
   function placeStoryStart() {
-    var d = pets.dog, c = pets.cat;
-    d.x = atX(0.14); c.x = atX(0.45);
+    var d = pets.dog, c = pets.cat, h = homeX();
+    d.x = h.d; c.x = h.c;
     d.dir = 1; c.dir = 1;
     d.vx = 0; c.vx = 0; d.turnT = 0; c.turnT = 0; d.ph = 0; c.ph = 0.4;
     reset(d); reset(c);
@@ -523,166 +552,133 @@
   }
   function sitPose(p) { p.sit = 1; p.rot = -0.28; p.rpx = -7; p.rpy = 3; p.sy = 0.90; p.j = 0; p.mv = false; p.leg = false; }
   function stepStory(dt) {
-    var P = pets, d = P.dog, c = P.cat, t, u;
+    var P = pets, d = P.dog, c = P.cat, t, u, L = lane(), h = homeX();
     if (!P.ready || !W) placeStoryStart();
     P.storyT += dt;
     if (P.storyT >= STORY_LEN) P.storyT -= STORY_LEN;
     t = P.storyT;
     reset(d); reset(c);
     blinkTick(d, dt, 3.4); blinkTick(c, dt, 2.7);
+    var far = L.hi - 6;                       /* cat's stage-right spot */
+    var dPlay = far - 80;                     /* dog stays 80px from the cat while playing */
+    var cRest = Math.max(L.lo + 100, L.lo + L.span * 0.62), dRest = cRest - 84;
 
-    /* 0–1.8  notice: stand, dog looks at cat, soft wag; cat glances then faces dog */
+    /* 0–1.8  notice */
     if (t < 1.8) {
       u = t / 1.8;
-      faceAndGo(d, atX(0.14), dt, 40, 180);
-      faceAndGo(c, atX(0.45), dt, 40, 180);
+      faceAndGo(d, h.d, dt, 40, 180); faceAndGo(c, h.c, dt, 40, 180);
       faceTo(d, 1, dt);
-      if (t < 0.7) faceTo(c, 1, dt);
-      else faceTo(c, -1, dt);
-      d.wagK = 0.7 + 0.5 * u;
-      c.wagK = 0.5;
-      c.tilt = t > 0.7 ? 0.12 : 0;
+      if (t < 0.7) faceTo(c, 1, dt); else faceTo(c, -1, dt);
+      d.wagK = 0.7 + 0.5 * u; c.wagK = 0.5; c.tilt = t > 0.7 ? 0.12 : 0;
     }
-    /* 1.8–2.7  dog play-bows; cat tenses, turns to flee right */
+    /* 1.8–2.5  dog play-bows; cat crouches and turns to flee */
     else if (t < 2.5) {
       u = (t - 1.8) / 0.7;
       standStill(d, dt); standStill(c, dt);
       faceTo(d, 1, dt);
-      if (u < 0.45) faceTo(c, -1, dt);
-      else faceTo(c, 1, dt);
-      d.sy = 1 - 0.14 * easeOut(Math.min(1, u * 1.4));
-      d.rot = 0.22 * easeOut(Math.min(1, u * 1.4));
-      d.wagK = 1.8;
-      d.paws = 1;
-      c.sy = 1 - 0.08 * u;
-      c.tilt = 0.16;
-      c.wagK = 0.3;
+      if (u < 0.45) faceTo(c, -1, dt); else faceTo(c, 1, dt);
+      d.sy = 1 - 0.14 * easeOut(Math.min(1, u * 1.4)); d.rot = 0.22 * easeOut(Math.min(1, u * 1.4));
+      d.wagK = 1.8; d.paws = 1;
+      c.sy = 1 - 0.08 * u; c.tilt = 0.16; c.wagK = 0.3;
     }
-    /* 2.5–5.0  chase: cat runs to the right, dog follows after a short lag */
+    /* 2.5–5.0  chase: cat runs right, dog follows a respectful 84px behind */
     else if (t < 5.0) {
       u = (t - 2.5) / 2.5;
-      faceAndGo(c, atX(0.93), dt, 100, 260);
-      if (u < 0.12) standStill(d, dt);
-      else follow(d, c.x - 42, dt, 94, 260);
-      d.wagK = 1.5;
-      c.wagK = 0.8;
+      faceAndGo(c, far, dt, 100, 260);
+      if (u < 0.12) standStill(d, dt); else follow(d, Math.min(c.x - 90, dPlay), dt, 94, 260);
+      d.wagK = 1.5; c.wagK = 0.8;
       if (u > 0.48 && u < 0.72) { c.tilt = 0.28; c.wagK = 1.1; }
     }
-    /* 5.0–6.4  cat stops, turns to look back at the dog; dog stays facing her */
+    /* 5.0–6.4  cat stops, turns to look back */
     else if (t < 6.4) {
       u = (t - 5.0) / 1.4;
-      standStill(c, dt); standStill(d, dt);
+      faceAndGo(c, far, dt, 30, 200);
+      follow(d, Math.min(c.x - 90, dPlay), dt, 40, 200);
       faceTo(d, 1, dt);
       if (u > 0.12) faceTo(c, -1, dt);
-      d.wagK = 1.3;
-      c.tilt = 0.2 * Math.min(1, u * 2);
-      c.wagK = 1.0;
+      d.wagK = 1.3; c.tilt = 0.2 * Math.min(1, u * 2); c.wagK = 1.0;
     }
-    /* 6.4–7.8  dog eases a little closer; they face each other with a clear gap */
+    /* 6.4–7.8  dog trots up to play distance; they face each other */
     else if (t < 7.8) {
       u = (t - 6.4) / 1.4;
-      faceAndGo(c, atX(0.90), dt, 36, 180);
-      var dogIn = faceAndGo(d, atX(0.62), dt, 42, 180);
+      faceAndGo(c, far, dt, 30, 180);
+      var dogIn = faceAndGo(d, dPlay, dt, 42, 180);
       faceTo(c, -1, dt);
       if (dogIn || u > 0.85) faceTo(d, 1, dt);
-      d.wagK = 1.4;
-      c.wagK = 1.1;
-      c.tilt = 0.1;
+      d.wagK = 1.4; c.wagK = 1.1; c.tilt = 0.1;
     }
-    /* 7.8–11.2  play: cat paws, dog bows & wags, little hops, keep a gap */
+    /* 7.8–11.2  play: paw swats, bows, hops — at a fixed 74px distance */
     else if (t < 11.2) {
       u = (t - 7.8) / 3.4;
-      follow(c, atX(0.90), dt, 22, 150);
-      follow(d, atX(0.62), dt, 22, 150);
-      faceTo(c, -1, dt);
-      faceTo(d, 1, dt);
-      c.paw1 = 0.45 + 0.55 * Math.sin(t * 8);
-      c.paws = 0;
-      c.tilt = 0.12 + 0.08 * Math.sin(t * 5);
-      c.wagK = 1.3;
+      follow(c, far, dt, 22, 150); follow(d, dPlay, dt, 22, 150);
+      faceTo(c, -1, dt); faceTo(d, 1, dt);
+      c.paw1 = 0.45 + 0.55 * Math.sin(t * 8); c.paws = 0;
+      c.tilt = 0.12 + 0.08 * Math.sin(t * 5); c.wagK = 1.3;
       d.wagK = 2.0;
-      d.sy = 1 - 0.10 * (0.5 + 0.5 * Math.sin(t * 6));
-      d.rot = 0.16 * (0.5 + 0.5 * Math.sin(t * 6));
-      d.paws = 1;
+      d.sy = 1 - 0.10 * (0.5 + 0.5 * Math.sin(t * 6)); d.rot = 0.16 * (0.5 + 0.5 * Math.sin(t * 6)); d.paws = 1;
       if (u > 0.32 && u < 0.52) { d.j = hop((u - 0.32) / 0.20, 12); d.sy = 1; d.rot = 0; d.paws = 0; }
       if (u > 0.58 && u < 0.78) { c.j = hop((u - 0.58) / 0.20, 11); }
     }
-    /* 11.2–13.0  together: jump and a smooth mid-air twirl, land facing walk-way */
+    /* 11.2–13.0  together: jump + one smooth twirl each, in place */
     else if (t < 13.0) {
       u = (t - 11.2) / 1.8;
       standStill(d, dt); standStill(c, dt);
       if (u < 0.72) {
-        var h = u / 0.72;
-        d.j = hop(h, 22); c.j = hop(h, 20);
-        var spin = (h > 0.12 && h < 0.88) ? (h - 0.12) / 0.76 : 0;
-        d.rot = spin * Math.PI * 2;
-        c.rot = spin * Math.PI * 2;
+        var hh = u / 0.72;
+        d.j = hop(hh, 22); c.j = hop(hh, 20);
+        var spin = (hh > 0.12 && hh < 0.88) ? (hh - 0.12) / 0.76 : 0;
+        d.rot = spin * Math.PI * 2; c.rot = spin * Math.PI * 2;
         d.wagK = 1.6; c.wagK = 1.4;
       } else {
-        faceTo(d, -1, dt);
-        faceTo(c, -1, dt);
+        faceTo(d, -1, dt); faceTo(c, -1, dt);
         d.wagK = 1.1; c.wagK = 1.0;
       }
     }
-    /* 13.0–15.4  walk side by side to a rest spot */
+    /* 13.0–15.4  walk left together (dog leads, cat 80px behind) */
     else if (t < 15.4) {
       u = (t - 13.0) / 2.4;
-      faceAndGo(d, atX(0.36), dt, 62, 210);
-      faceAndGo(c, atX(0.54), dt, 62, 210);
+      faceAndGo(d, dRest, dt, 62, 210); faceAndGo(c, cRest, dt, 62, 210);
       d.wagK = 1.0; c.wagK = 0.9;
     }
-    /* 15.4–19.6  rest: sit together; cat grooms, dog yawns then pants */
+    /* 15.4–19.6  rest: sit facing each other; cat grooms, dog yawns */
     else if (t < 19.6) {
       u = (t - 15.4) / 4.2;
-      faceAndGo(d, atX(0.36), dt, 30, 180);
-      faceAndGo(c, atX(0.54), dt, 30, 180);
-      var settled = Math.abs(d.x - atX(0.36)) < 10 && Math.abs(c.x - atX(0.54)) < 10;
+      faceAndGo(d, dRest, dt, 30, 180); faceAndGo(c, cRest, dt, 30, 180);
+      var settled = Math.abs(d.x - dRest) < 10 && Math.abs(c.x - cRest) < 10;
       if (u > 0.04 && settled) {
         sitPose(d); sitPose(c);
         faceTo(d, 1, dt); faceTo(c, -1, dt);
         c.paw1 = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin((t - 15.4) * 5.5));
-        c.tilt = 0.28;
-        c.eyes = (Math.sin((t - 15.4) * 2.2) > 0.4) ? 1 : 0;
-        c.wagK = 0.25;
-        if (u > 0.16 && u < 0.48) {
-          var y = (u - 0.16) / 0.32;
-          d.open = 1;
-          d.sy = 0.90 + 0.08 * Math.sin(y * Math.PI);
-          d.tilt = -0.16;
-        } else {
-          d.open = 0;
-          d.wagK = 0.5;
-          d.tilt = 0.04;
-        }
+        c.tilt = 0.28; c.eyes = (Math.sin((t - 15.4) * 2.2) > 0.4) ? 1 : 0; c.wagK = 0.25;
+        if (u > 0.16 && u < 0.48) { var y = (u - 0.16) / 0.32; d.open = 1; d.sy = 0.90 + 0.08 * Math.sin(y * Math.PI); d.tilt = -0.16; }
+        else { d.open = 0; d.wagK = 0.5; d.tilt = 0.04; }
         d.paws = 0; c.paws = 0;
       }
     }
-    /* 19.6–21.2  stretch, stand, look at each other */
+    /* 19.6–21.2  stretch, stand up, look at each other */
     else if (t < 21.2) {
       u = (t - 19.6) / 1.6;
       standStill(d, dt); standStill(c, dt);
       if (u < 0.45) {
         sitPose(d); sitPose(c);
         faceTo(d, 1, dt); faceTo(c, -1, dt);
-        d.sy = 0.90 + 0.16 * Math.sin(u / 0.45 * Math.PI);
-        c.sy = 0.90 + 0.14 * Math.sin(u / 0.45 * Math.PI);
+        d.sy = 0.90 + 0.16 * Math.sin(u / 0.45 * Math.PI); c.sy = 0.90 + 0.14 * Math.sin(u / 0.45 * Math.PI);
         d.tilt = -0.1; c.tilt = 0.1;
       } else {
         faceTo(d, 1, dt); faceTo(c, -1, dt);
-        d.wagK = 1.3; c.wagK = 1.0;
-        c.tilt = 0.08;
+        d.wagK = 1.3; c.wagK = 1.0; c.tilt = 0.08;
       }
     }
-    /* 21.2–24.0  trot back to start places, settle, loop */
+    /* 21.2–24.0  trot back (cat follows 100px behind) */
     else {
       u = (t - 21.2) / 2.8;
-      faceAndGo(d, atX(0.14), dt, 64, 210);
-      faceAndGo(c, atX(0.45), dt, 64, 210);
+      faceAndGo(d, h.d, dt, 64, 210); faceAndGo(c, h.c, dt, 64, 210);
       if (u > 0.82) { faceTo(d, 1, dt); faceTo(c, 1, dt); }
       d.wagK = 1.0; c.wagK = 0.9;
     }
 
-        clampLane(d); clampLane(c);
+    clampLane(d); clampLane(c);
+    sepPets(c, d);
     if (d.mv || d.leg) d.ph += dt * (5.5 + Math.abs(d.vx) / 6);
     if (c.mv || c.leg) c.ph += dt * (5.5 + Math.abs(c.vx) / 6);
   }
@@ -699,14 +695,17 @@
     }
     var lo = 18, hi = W - 18, sc = petScale(p);
     if (p.x < lo) p.x = lo; else if (p.x > hi) p.x = hi;
+    sepPets(p, o);
     if (xBlocked(p.x, sc)) {
-      var g = 0, L = lane();
-      while (xBlocked(p.x, sc) && g < 24) {
-        p.x += (p.x < L.mid ? 1 : -1) * 10;
+      var g = 0, L = lane(), tx = p.x;
+      while (xBlocked(tx, sc) && g < 24) {
+        tx += (tx < L.mid ? 1 : -1) * 10;
         g++;
-        if (p.x < lo || p.x > hi) { p.x = Math.max(lo, Math.min(hi, p.x)); break; }
+        if (tx < lo || tx > hi) { tx = Math.max(lo, Math.min(hi, tx)); break; }
       }
+      p.x += Math.max(-3, Math.min(3, tx - p.x));   /* slide out gently, never teleport */
     }
+    sepPets(p, o);   /* the gap between the two pets always wins */
     if (p.mv || p.leg) p.ph += dt * ((p.j && p.act !== 'dance') ? 7 : 14);
   }
   function watchOther(p, o, dt) {
@@ -716,8 +715,19 @@
     p.wagK = 1.2;
     p.tilt = 0.1;
     blinkTick(p, dt, 3);
-    clampLane(p);
+    clampLane(p); sepPets(p, o);
     if (p.mv || p.leg) p.ph += dt * (5.5 + Math.abs(p.vx) / 6);
+  }
+  /* a hop never lifts a pet into a button or the language picker above it */
+  function jCap(p) {
+    if (!p.j) return;
+    var sc = petScale(p), bx = petBoxVP(p), C = ctlBoxes(), i, b, cap = p.j, floor = petTop + GY - 40 * sc;
+    for (i = 0; i < C.length; i++) {
+      b = C[i];
+      if (b.bottom > floor || bx.left > b.right + 4 || bx.right < b.left - 4) continue;
+      cap = Math.min(cap, Math.max(0, (floor - b.bottom - 4) / sc));
+    }
+    p.j = cap;
   }
   function stepPets(dt) {
     var P = pets, d = P.dog, c = P.cat;
@@ -727,6 +737,7 @@
       if (!d.act) reset(d);
       if (!c.act) reset(c);
       stepGift(dt);
+      jCap(d); jCap(c);
       d.blink -= dt; c.blink -= dt;
       if (d.blink < -2) d.blink = 0.14; if (c.blink < -2.2) c.blink = 0.14;
       for (var i = PARTS.length - 1; i >= 0; i--) {
@@ -916,6 +927,22 @@
     }
     c.globalAlpha = 1;
   }
+  var _gc = null;
+  function extentOf(p) {
+    if (!_gc) { _gc = document.createElement('canvas'); }
+    var w = Math.round(W * DPR), h = Math.round(PH * DPR);
+    if (_gc.width !== w || _gc.height !== h) { _gc.width = w; _gc.height = h; }
+    var c = _gc.getContext('2d', { willReadFrequently: true }); c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, PH);
+    drawPet(c, p);
+    var d = c.getImageData(0, 0, w, h).data, lo = 1e9, hi = -1, x, y;
+    for (x = 0; x < w; x++) { for (y = 0; y < h; y++) { if (d[(y * w + x) * 4 + 3] >= 90) { if (x < lo) lo = x; if (x > hi) hi = x; break; } } }
+    return hi < 0 ? null : [lo / DPR, (hi + 1) / DPR];
+  }
+  function measureGap() {
+    var a = extentOf(pets.dog), b = extentOf(pets.cat);
+    if (!a || !b) return 999;
+    return a[0] < b[0] ? b[0] - a[1] : a[0] - b[1];
+  }
   function drawPets() {
     var c = petCtx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, PH);
     var order = [pets.dog, pets.cat].sort(function (a, b) { return (b.behind ? 1 : 0) - (a.behind ? 1 : 0) || a.x - b.x; });
@@ -964,47 +991,30 @@
   var tickN = 0;
   /* ================= サンタ（12/1〜24は枠を登る、25〜26はいぬと猫にプレゼント） ================= */
   var santaCv = null, santaCtx = null, santaOn = false, santaPos = { x: 24, y: 0 }, giftT = 0, giftOnce = 0, gifts = [];
-  var climbAnim = { y: null, mode: 'climb', t: 0, rollT: 1.2, from: 0, to: 0, dur: 0.8 };
-  function startSlip(tg) {
-    if (RM || !tg) return;
-    var y = climbAnim.y == null ? tg.y : climbAnim.y;
-    var room = tg.y0 - y;
-    if (room < 22) return;
-    var drop = Math.min(room - 6, 52 + Math.random() * 40);
-    climbAnim.mode = 'slip';
-    climbAnim.t = 0;
-    climbAnim.from = y;
-    climbAnim.to = y + drop;
-    climbAnim.dur = 0.72 + Math.random() * 0.22;
-    climbAnim.y = y;
-  }
-  function stepClimb(dt, tg) {
-    if (climbAnim.y == null) climbAnim.y = tg.y;
-    if (RM) { climbAnim.y = tg.y; climbAnim.mode = 'climb'; return; }
-    var goal = tg.y;
-    if (FORCE_SLIP && climbAnim.mode === 'climb' && climbAnim.rollT > 1.5) climbAnim.rollT = 0.25;
-    if (climbAnim.mode === 'slip') {
-      climbAnim.t += dt;
-      var u = Math.min(1, climbAnim.t / climbAnim.dur);
-      var e = u * u * (1.15 - 0.15 * u);
-      climbAnim.y = climbAnim.from + (climbAnim.to - climbAnim.from) * e;
-      if (u >= 1) { climbAnim.mode = 'recover'; climbAnim.t = 0; }
-    } else if (climbAnim.mode === 'recover') {
-      climbAnim.y -= 95 * dt;
-      if (climbAnim.y <= goal) {
-        climbAnim.y = goal; climbAnim.mode = 'climb'; climbAnim.t = 0;
-        climbAnim.rollT = FORCE_SLIP ? 2.2 : (3.6 + Math.random() * 2.8);
-      }
+  var climbAnim = { y: null, mode: 'climb', t: 0, S: 0, top: 0, P: 0 }, santaClock = 0, santaCur = null;
+  /* Deterministic loop: climb from the date's start height to the TOP of the frame, wobble, slide down to the
+     start height, catch his breath, climb again.  Nothing here is random. */
+  var CL = { vUp: 42, ramp: 0.7, wob: 1.7, lie: 1.8, wait: 0.6, shake: 1.6, stand: 0.7, stride: 26 };
+  CL.rec = CL.lie + CL.wait + CL.shake + CL.stand;   /* after the fall: lies dazed → waits a beat → shakes his head → stands up → climbs again */
+  function santaState(tg, clock) {
+    var R = Math.max(40, tg.S - tg.y1), tUp = R / CL.vUp + CL.ramp / 2;
+    var tS = Math.max(1.0, Math.min(1.7, 0.8 + R / 800)), P = tUp + CL.wob + tS + CL.rec;
+    var c = clock % P, y, mode, ph = 0.6, d;
+    if (c < tUp) {
+      d = c < CL.ramp ? CL.vUp * c * c / (2 * CL.ramp) : CL.vUp * (c - CL.ramp / 2);
+      d = Math.min(R, d); y = tg.S - d; mode = 'climb'; ph = d * 6.2832 / CL.stride;
+    } else if (c < tUp + CL.wob) {
+      var u = (c - tUp) / CL.wob; y = tg.y1 + 2.5 * Math.sin(u * 6.2832 * 2.5) * (1 - u); mode = 'wobble';
+    } else if (c < tUp + CL.wob + tS) {
+      var v = (c - tUp - CL.wob) / tS; y = tg.y1 + (tg.S - tg.y1) * (v * v * (1.12 - 0.12 * v)); mode = 'slip';
     } else {
-      if (climbAnim.y > goal + 1) climbAnim.y = Math.max(goal, climbAnim.y - 55 * dt);
-      else if (climbAnim.y < goal - 2) climbAnim.y = Math.min(goal, climbAnim.y + 40 * dt);
-      else climbAnim.y = goal;
-      climbAnim.rollT -= dt;
-      if (climbAnim.rollT <= 0) {
-        climbAnim.rollT = FORCE_SLIP ? 2.2 : (3.6 + Math.random() * 2.8);
-        if (FORCE_SLIP || Math.random() < 0.2) startSlip(tg);
-      }
+      var s = c - (tUp + CL.wob + tS); y = tg.S;
+      if (s < CL.lie) { mode = 'lie'; ph = s; }
+      else if (s < CL.lie + CL.wait) { mode = 'wait'; ph = s - CL.lie; }
+      else if (s < CL.lie + CL.wait + CL.shake) { mode = 'shake'; ph = s - CL.lie - CL.wait; }
+      else { mode = 'stand'; ph = Math.min(1, (s - CL.lie - CL.wait - CL.shake) / CL.stand); }
     }
+    return { y: Math.min(tg.S, Math.max(tg.y1, y)), mode: mode, ph: ph, P: P, c: c };
   }
 
   function initSanta() {
@@ -1034,40 +1044,121 @@
     }
     return best || { left: 16, top: 40, right: W - 16, bottom: H - 16, width: W - 32, height: H - 56 };
   }
-  function climbTarget() {
-    var fr = menuFrame(), wallL = fr.left, wallR = fr.right;
-    var leftRoom = wallL, rightRoom = W - wallR;
-    var useR = rightRoom > leftRoom && rightRoom > 18;
-    // origin sits just off the frame so hands (local +x ≈ 7) hook the wall
-    var x = useR ? wallR + 6 : wallL - 6;
-    if (x < 16) x = 16;
-    if (x > W - 16) x = W - 16;
-    var y0 = Math.min(H - 26, Math.max(fr.bottom - 4, H - 36));
-    var y1;
-    if (petOn) y1 = petTop + GY - 2;
-    else y1 = Math.max(52, (logoR ? logoR.bottom + 18 : fr.top + 28));
-    if (y0 - y1 < 50) y1 = Math.max(48, y0 - 90);
-    var prog = Math.min(1, Math.max(0, (DAY - 1) / 24));
-    return { x: x, y: y0 + (y1 - y0) * prog, y0: y0, y1: y1, prog: prog, side: useR ? 1 : -1 };
+  var wallCache = null, wallAt = -1e9;
+  function menuWall() {
+    var now = performance.now();
+    if (wallCache && now - wallAt < 250 && !window.__nkDecoHold) return wallCache;
+    var L = document.querySelectorAll('button,a[href],.btn,[role=button],input:not([type=hidden]),select,summary'), i, t = 1e9, b = -1, n = 0, LB = {}, RB = {}, cand = [];
+    function vote(B, x, wgt) { var k = Math.round(x / 4), o = B[k] || (B[k] = { w: 0, s: 0 }); o.w += wgt; o.s += x * wgt; }
+    function pick(B) { var best = null, k; for (k in B) if (!best || B[k].w > best.w) best = B[k]; return best ? best.s / best.w : 0; }
+    for (i = 0; i < L.length; i++) {
+      var e = L[i];
+      if (e.closest('.xm-hat,.xm-santa,.xm-banner,.nk-pets,' + CTL_SEL)) continue;
+      var q = e.getBoundingClientRect();
+      if (q.width < 80 || q.height < 18 || q.width > W * 0.94 || q.bottom < 20 || q.top > H - 10 || q.left < 2) continue;
+      if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+      var wg = q.width * q.height; vote(LB, q.left, wg); vote(RB, q.right, wg);
+      cand.push(q); n++;
+    }
+    var l = pick(LB), r = pick(RB);
+    for (i = 0; i < cand.length; i++) { var cq = cand[i]; if (Math.abs(cq.left - l) <= 8 || Math.abs(cq.right - r) <= 8) { if (cq.top < t) t = cq.top; if (cq.bottom > b) b = cq.bottom; } }
+    if (n < 2) { var f = menuFrame(); l = f.left; r = f.right; t = f.top; b = f.bottom; }
+    var texts = [], tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), nd;
+    while ((nd = tw.nextNode())) {
+      if (!nd.nodeValue.trim()) continue;
+      var pe = nd.parentElement; if (!pe || pe.closest('.xm-hat,.xm-santa,.xm-banner,.nk-pets,script,style,noscript,.nk-lang-list')) continue;
+      var cs = getComputedStyle(pe); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+      var rg = document.createRange(); rg.selectNodeContents(nd);
+      var rr = rg.getClientRects();
+      for (var ri = 0; ri < rr.length; ri++) { var z = rr[ri]; if (z.width < 2 || z.height < 2 || z.bottom < 0 || z.top > H || z.right < 0 || z.left > W) continue; var hv = document.elementFromPoint(Math.min(W - 1, Math.max(0, (z.left + z.right) / 2)), Math.min(H - 1, Math.max(0, (z.top + z.bottom) / 2))); if (hv && hv !== pe && !pe.contains(hv) && !hv.contains(pe)) continue; texts.push({ left: z.left, right: z.right, top: z.top, bottom: z.bottom }); }
+    }
+    var bs = document.querySelectorAll('button,a,input,select,textarea,[role=button],summary'), bi, be, br2;
+    for (bi = 0; bi < bs.length; bi++) {
+      be = bs[bi]; if (be.closest('.xm-hat,.xm-santa,.nk-pets,.nk-lang-list') || !be.getClientRects().length) continue;
+      br2 = be.getBoundingClientRect(); if (br2.height < 14 || br2.width < 36 || br2.bottom < 0 || br2.top > H || br2.width > W * 1.5) continue;
+      var bcs = getComputedStyle(be); if (bcs.visibility === 'hidden' || bcs.opacity === '0') continue;
+      var bhv = document.elementFromPoint(Math.min(W - 1, Math.max(0, (br2.left + br2.right) / 2)), Math.min(H - 1, Math.max(0, (br2.top + br2.bottom) / 2)));
+      if (bhv && bhv !== be && !be.contains(bhv) && !bhv.contains(be)) continue;
+      texts.push({ left: br2.left + 8, right: br2.right - 8, top: br2.top, bottom: br2.bottom });
+    }
+    wallCache = { left: l, right: r, top: Math.max(0, t), bottom: Math.min(H, b), texts: texts }; wallAt = now;
+    return wallCache;
   }
-  function drawSantaFig(c, climb, t, side, mood) {
+  function footerTop() {
+    var e = document.querySelector('#app-version,#meta-version,#site-version,#site-meta,.build'), ft = H;
+    if (e && e.getClientRects().length) { var q = e.getBoundingClientRect(); if (q.top > H * 0.5) ft = q.top; }
+    return ft;
+  }
+  function freeRun(blk, l, r, sc, yLo, yHi) {
+    var best = null, cur = null, y, i, q, ok;
+    for (y = yHi; y >= yLo; y -= 3) {
+      var t = y - 50 * sc - 2, bt = y + 4 * sc + 2; ok = true;
+      for (i = 0; i < blk.length; i++) { q = blk[i]; if (q.right > l && q.left < r && q.top < bt && q.bottom > t) { ok = false; break; } }
+      if (ok) { if (!cur) cur = { b: y, t: y }; else cur.t = y; }
+      else { if (cur && (!best || cur.b - cur.t > best.b - best.t)) best = cur; cur = null; }
+    }
+    if (cur && (!best || cur.b - cur.t > best.b - best.t)) best = cur;
+    return best;
+  }
+  var tgCache = null, tgKey = '';
+  function climbTarget() {
+    var U = menuWall(), key = wallAt + '|' + W + 'x' + H + '|' + DAY + '|' + (petOn ? petTop : -1);
+    if (tgCache && key === tgKey) return tgCache;
+    var C = ctlBoxes(), best = null, sd, k, blk = U.texts.concat(C);
+    var ve = document.querySelector('#app-version,#meta-version,#site-version,#site-meta,.build');
+    if (ve && ve.getClientRects().length) { var vq = ve.getBoundingClientRect(); blk.push({ left: vq.left, right: vq.right, top: vq.top, bottom: vq.bottom }); }
+    var floorY = Math.min(U.bottom + 2, footerTop() - 6, H - 8);
+    for (k = 0; k < 2; k++) {
+      sd = k ? 1 : -1;
+      var gutter = sd < 0 ? U.left : W - U.right;
+      var sc = Math.max(0.6, Math.min(1.3, (gutter - 10) / 38));
+      var rope = sd < 0 ? U.left - 4 : U.right + 4;
+      var x = sd < 0 ? rope - 7.2 * sc : rope + 7.2 * sc;
+      var bl = sd < 0 ? x - 27 * sc - 2 : x - 13 * sc - 2, br = sd < 0 ? x + 13 * sc + 2 : x + 27 * sc + 2;
+      var yLo = Math.max(U.top + 52 * sc + 2, petOn ? petTop + PH + 50 * sc : 0);
+      var run = freeRun(blk, bl, br, sc, yLo, floorY);
+      if (!run || run.b - run.t < 80) continue;
+      var y0 = run.b, y1 = run.t;
+      var cand = { x: x, rope: rope, side: sd, sc: sc, y0: y0, y1: y1, gutter: gutter, score: (y0 - y1) + Math.min(gutter, 80) * 0.5 };
+      if (!best || cand.score > best.score) best = cand;
+    }
+    if (!best || best.gutter < 16) best = { none: true };
+    if (best.none) { tgCache = best; tgKey = key; return best; }
+    var f = DAY >= 24 ? 1 : Math.max(0, Math.min(1, (DAY - 1) / 23));
+    best.S = best.y0 - (best.y0 - best.y1 - 70) * f;   /* day 1 → bottom of the frame, day 24 → 70px below the top */
+    best.f = f;
+    tgCache = best; tgKey = key;
+    return best;
+  }
+  function drawSantaFig(c, climb, t, side, mood, phIn, scl) {
     c.save();
     if (climb) {
       // local +x is toward the wall; flip when hanging on the right edge
       if (side >= 0) c.scale(-1, 1);
-      var slip = mood === 'slip', rec = mood === 'recover';
-      var ph = RM ? 0.6 : (t * (slip ? 17 : rec ? 10.5 : 7.2));
+      if (scl && scl !== 1) c.scale(scl, scl);
+      var wob = mood === 'wobble', slip = mood === 'slip' || wob, rec = mood === 'stand';
+      var lie = mood === 'lie' || mood === 'wait', shk = mood === 'shake', lim = lie || shk;   /* lim: limp, dazed limbs */
+      var ease2 = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+      var gr = mood === 'stand' ? 0.3 + 0.7 * ease2(phIn * 1.3) : 1;   /* arms reach up to grab the frame again */
+      var ph = RM ? 0.6 : ((rec || lim) ? 0.6 : (mood === 'climb' ? phIn : t * 17));
       var upA = Math.sin(ph), upB = Math.sin(ph + Math.PI);
-      var bob = RM ? 0 : (slip ? Math.sin(t * 22) * 1.8 : -Math.abs(Math.cos(ph)) * (rec ? 3.2 : 2.4));
+      var bob = (RM || lim) ? 0 : (slip ? Math.sin(t * 22) * 1.8 : -Math.abs(Math.cos(ph)) * (rec ? 3.2 : 2.4));
       c.translate(-1, bob - 2);
-      if (slip) c.rotate(-0.55 + Math.sin(t * 16) * 0.18);
-      // shadow
-      c.fillStyle = 'rgba(0,0,0,.2)';
-      c.beginPath(); c.ellipse(-2, 3, 8, 2.1, 0, 0, 6.2832); c.fill();
+      if (lim || rec) {
+        var ang = 0, sp = phIn;
+        if (mood === 'lie') ang = -0.55 + (-1.5708 + 0.55) * ease2(sp / 0.3);
+        else if (mood === 'wait') ang = -1.5708;
+        else if (shk) ang = -1.5708 + (1.5708 - 0.3) * ease2(sp / 0.4);
+        else ang = -0.3 * (1 - ease2(sp));
+        if (lie) { c.translate(0, -8 + (RM ? 0 : Math.sin(t * 2.4) * 0.5)); }
+        else if (shk) { c.translate(0, -8 * (1 - ease2(sp / 0.4))); }
+        c.rotate(ang);
+      }
+      if (slip) c.rotate(wob ? (-0.22 + Math.sin(t * 9) * 0.2) : (-0.55 + Math.sin(t * 16) * 0.18));
       // sack on the BACK (away from the wall)
       c.save();
-      c.translate(slip ? -15 : -13, slip ? -2 : -17);
-      c.rotate(slip ? (-1.45 + Math.sin(t * 16) * 0.35) : (-0.55 + (RM ? 0 : Math.sin(ph) * 0.06)));
+      c.translate(slip ? -15 : (lie ? -12 : -13), slip ? -2 : (lie ? -10 : -17));
+      c.rotate(slip ? (-1.45 + Math.sin(t * 16) * 0.35) : (lie ? -0.2 : -0.55 + (RM ? 0 : Math.sin(ph) * 0.06)));
       c.fillStyle = '#7a1826';
       c.beginPath(); c.ellipse(0, 1, 8.2, 10.5, 0.15, 0, 6.2832); c.fill();
       c.fillStyle = '#5a101c';
@@ -1082,9 +1173,14 @@
       // far (lower) limbs first, then body, then near limbs — cling to the wall at +x
       function limb(far, isArm, u) {
         var sx = isArm ? -2 : -3, sy = isArm ? -20 : -10;
-        if (slip) {
-          var w = t * (isArm ? 20 : 17) + (far ? 2.1 : 0) + (isArm ? 0 : 1.2);
+        if (slip || lim) {
+          var K = lim ? 0.25 : 1;
+          var w = lim ? (t * 1.6 + (far ? 2.1 : 0) + (isArm ? 0 : 1.2)) : (t * (isArm ? 20 : 17) + (far ? 2.1 : 0) + (isArm ? 0 : 1.2));
           var hx, hy;
+          if (lim) {   /* limp: arms flop out to the sides, legs sprawl */
+            if (isArm) { hx = (far ? 3 : -4) + Math.sin(w) * 1.2; hy = (far ? -4 : -3) + Math.cos(w) * 1.2; }
+            else { hx = (far ? -9 : 7) + Math.sin(w) * 0.8; hy = (far ? 6 : 8) + Math.cos(w) * 0.8; }
+          } else
           if (isArm && !far) { hx = -8 + Math.sin(w) * 7; hy = -28 + Math.cos(w) * 8; } // near arm flails up
           else if (isArm) { hx = 2 + Math.sin(w) * 6; hy = -14 + Math.cos(w) * 7; } // far arm grabs at the bag
           else if (!far) { hx = 4 + Math.sin(w) * 7; hy = 4 + Math.cos(w) * 5; }
@@ -1100,10 +1196,10 @@
           }
           return;
         }
-        var reach = isArm ? (-31 - u * 7.5) : (-1 + u * 5.2);
-        var midX = isArm ? (1 + (far ? -1.2 : 0.4)) : (0.5 + (far ? -1 : 0.6));
-        var midY = isArm ? (sy + reach) / 2 : -6;
-        var hx = 7.2, hy = reach;
+        var reach = isArm ? (-44 - u * 8) : (-6 - u * 7);
+        var midX = isArm ? (3 + (far ? -1.2 : 0.4)) : (6 + (far ? -1 : 0.6));
+        var midY = isArm ? (sy + reach) / 2 : ((-10 + reach) / 2 - 2);
+        var hx = 7.2, hy = gr < 1 ? sy + (reach - sy) * gr : reach;
         c.strokeStyle = isArm ? '#c01020' : '#c01020';
         c.lineWidth = far ? 2.6 : 3.3;
         c.lineCap = 'round';
@@ -1134,6 +1230,11 @@
       limb(false, true, upA);
       limb(false, false, upB);
       // head in profile, facing the wall
+      c.save();
+      if (shk) {   /* shake the head side to side (3 swings), then settle */
+        var sk = Math.max(0, phIn - 0.4), dk = Math.max(0, 1 - Math.max(0, phIn - 1.35) / 0.25), sa = Math.sin(sk * 6.2832 * 2.5) * dk;
+        c.translate(0, -24); c.scale(Math.cos(sa * 0.95), 1); c.rotate(sa * 0.35); c.translate(0, 24);
+      }
       c.fillStyle = '#f3d2b1';
       c.beginPath(); c.ellipse(1.2, -29.2, 5.6, 6.0, 0.1, 0, 6.2832); c.fill();
       // nose toward wall
@@ -1147,10 +1248,25 @@
       c.quadraticCurveTo(7.2, -20.5, 5.6, -26);
       c.quadraticCurveTo(1, -23.5, -2.4, -26.5);
       c.fill();
-      if (slip) {
-        // motion dashes (falling)
+      if (lim) {
+        // dazed face: X eyes + orbiting stars while lying, half-lidded after, eyes squeezed shut while shaking
+        c.strokeStyle = '#3a2a22'; c.lineWidth = 1.1; c.lineCap = 'round';
+        c.beginPath();
+        if (mood === 'lie') { c.moveTo(2.2, -31.6); c.lineTo(4.8, -29); c.moveTo(4.8, -31.6); c.lineTo(2.2, -29); }
+        else if (mood === 'wait') { c.moveTo(2.2, -30.2); c.lineTo(4.8, -30.2); }
+        else { c.moveTo(2.2, -31); c.lineTo(4.6, -30); c.moveTo(2.2, -29); c.lineTo(4.6, -30); }
+        c.stroke();
+        c.fillStyle = '#e07a7a'; c.beginPath(); c.arc(5.8, -26.2, mood === 'lie' ? 0.9 : 0.7, 0, 6.2832); c.fill();
+        if (mood === 'lie') {
+          c.fillStyle = '#ffe36a';
+          for (var si = 0; si < 3; si++) { var sa2 = t * 4.5 + si * 2.0944; star(c, 1 + Math.cos(sa2) * 9, -41 + Math.sin(sa2) * 2.6, 1.9); }
+        }
+      } else if (slip) {
+        // motion dashes (falling only)
+        if (!wob) {
         c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2; c.lineCap = 'round';
         for (var mi = 0; mi < 3; mi++) { c.beginPath(); c.moveTo(-7 - mi * 2.2, -36 - mi * 3); c.lineTo(-7 - mi * 2.2, -28 - mi * 3); c.stroke(); }
+        }
         c.fillStyle = '#fff';
         c.beginPath(); c.ellipse(3.8, -30.4, 2.7, 2.9, 0.05, 0, 6.2832); c.fill();
         c.strokeStyle = '#3a2a22'; c.lineWidth = 0.85; c.stroke();
@@ -1178,6 +1294,7 @@
       c.fillStyle = '#fff';
       c.beginPath(); c.ellipse(0.4, -33.0, 7.0, 2.2, 0.1, 0, 6.2832); c.fill();
       c.beginPath(); c.arc(10.0, -41.6, 2.45, 0, 6.2832); c.fill();
+      c.restore();
     } else {
       var bob = RM ? 0 : Math.sin(t * 3) * 0.8;
       c.translate(0, -bob);
@@ -1226,7 +1343,14 @@
     giftT += dt;
     var d = pets.dog, c = pets.cat, t = giftT, mid = W * 0.5, sx = mid;
     santaPos.x = sx; santaPos.y = petTop + GY;
-    var dGoal = mid - 36, cGoal = mid + 30;
+    var dGoal = mid - 66, cGoal = mid + 66, CC = ctlBoxes(), ci, cb;
+    for (ci = 0; ci < CC.length; ci++) {   /* keep the two pets clear of the buttons / language picker */
+      cb = CC[ci];
+      if (cb.bottom > petTop + GY - 40 && cb.top < petTop + GY + 4) {
+        if (cb.right < mid) dGoal = Math.max(dGoal, cb.right + 6 + 24);
+        else if (cb.left > mid) cGoal = Math.min(cGoal, cb.left - 6 - 24 * 0.7 * 1.15);
+      }
+    }
     if (!pets.ready) {
       d.x = d.x || mid - 80; c.x = c.x || mid + 80;
       d.vx = d.vx || 0; c.vx = c.vx || 0; d.turnT = d.turnT || 0; c.turnT = c.turnT || 0;
@@ -1266,18 +1390,18 @@
       d.wagK = 3.2; d.open = 1;
       c.wagK = 2.4; c.open = 1; c.eyes = 1;
       if (u > 0.45) {
-        faceAndGo(c, sx + 16, dt, 50, 200);
+        faceAndGo(c, cGoal, dt, 50, 200);
         c.tilt = -0.2; c.rpx = -6; c.rpy = 0;
       }
-      faceAndGo(d, sx - 28, dt, 40, 200);
+      faceAndGo(d, dGoal, dt, 40, 200);
       if (d.mv || d.leg) d.ph += dt * (5.5 + Math.abs(d.vx) / 6);
       if (c.mv || c.leg) c.ph += dt * (5.5 + Math.abs(c.vx) / 6);
     }
     if (t >= 6.6) {
       var lp = (t - 6.6) % 7;
       d.wagK = 2.8; d.open = 1; c.eyes = 1; c.wagK = 2.0;
-      faceAndGo(d, mid - 40, dt, 42, 180);
-      faceAndGo(c, mid + 40, dt, 42, 180);
+      faceAndGo(d, mid - 66, dt, 42, 180);
+      faceAndGo(c, mid + 66, dt, 42, 180);
       if (lp < 2.4) {
         faceTo(d, 1, dt); faceTo(c, -1, dt);
         d.j = hop((lp * 1.2) % 1, 12); d.leg = true;
@@ -1290,7 +1414,7 @@
       if (lp < 2) { c.paw1 = 1; c.j = hop((lp * 1.5) % 1, 6); }
       else if (lp < 4) { c.j = hop(((lp - 2) * 1.1) % 1, 10); c.open = 1; }
       else {
-        faceAndGo(c, sx + 14, dt, 45, 200);
+        faceAndGo(c, sx + 66, dt, 45, 200);
         c.tilt = -0.18; c.rot = -0.1; c.rpx = -5; c.rpy = 0; c.eyes = 1;
         if (Math.floor(t * 3) !== Math.floor((t - dt) * 3)) sparks(c, 1, 24);
       }
@@ -1334,16 +1458,55 @@
   function drawSantaLayer(dt) {
     if (!santaCv || !santaOn) return;
     var c = santaCtx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, H);
-    var t = performance.now() / 1000;
-    if (GIFT && petOn) {
-      return;
-    }
+    if (GIFT && petOn) return;
     var tg = climbTarget();
-    stepClimb(dt || 0, tg);
-    santaPos.x = tg.x; santaPos.y = climbAnim.y;
-    c.save(); c.translate(tg.x, climbAnim.y);
-    drawSantaFig(c, true, t, tg.side, climbAnim.mode);
+    if (tg.none) { santaCur = null; climbAnim.P = 0; santaPos.y = -999; return; }
+    if (!RM && !window.__nkDecoHold) santaClock += dt || 0;
+    var st = santaState(tg, RM ? 0 : santaClock);
+    var y = RM ? tg.S : st.y;
+    santaPos.x = tg.x; santaPos.y = y;
+    santaCur = { x: tg.x, y: y, side: tg.side, sc: tg.sc, mode: RM ? 'climb' : st.mode, S: tg.S, y1: tg.y1, y0: tg.y0, f: tg.f };
+    climbAnim.y = y; climbAnim.mode = santaCur.mode; climbAnim.S = tg.S; climbAnim.top = tg.y1; climbAnim.P = st.P;
+    drawRope(c, tg);
+    c.save(); c.translate(tg.x, y);
+    drawSantaFig(c, true, santaClock, tg.side, santaCur.mode, st.ph, tg.sc * ((santaCur.mode === 'lie' || santaCur.mode === 'wait') ? lieFit(santaCur) : 1));
     c.restore();
+  }
+  /* A candy-stripe rope with little lights hangs along the menu's side edge — the thing Santa climbs. */
+  function drawRope(c, tg) {
+    var x = tg.rope, top = tg.y1 - 52 * tg.sc, bot = tg.y0 + 3, i, cols = ['#ff5a5a', '#ffd23a', '#5ad87a', '#6ab8ff'];
+    c.save(); c.lineCap = 'round';
+    c.strokeStyle = 'rgba(255,214,150,.28)'; c.lineWidth = 7;
+    c.beginPath(); c.moveTo(x, top); c.lineTo(x, bot); c.stroke();
+    c.strokeStyle = '#f6f1ea'; c.lineWidth = 3.2;
+    c.beginPath(); c.moveTo(x, top); c.lineTo(x, bot); c.stroke();
+    c.strokeStyle = '#d92b2b'; c.lineWidth = 3.2; c.setLineDash([5, 5]);
+    c.beginPath(); c.moveTo(x, top); c.lineTo(x, bot); c.stroke();
+    c.setLineDash([]);
+    var tw = RM ? 0.8 : 0.6 + 0.4 * Math.sin(santaClock * 3);
+    for (i = 0; top + 18 + i * 44 < bot - 6; i++) {
+      var yy = top + 18 + i * 44, k = RM ? 0.85 : 0.65 + 0.35 * Math.sin(santaClock * 3 + i * 1.7);
+      c.globalAlpha = 0.25 * k; c.fillStyle = cols[i % 4]; c.beginPath(); c.arc(x, yy, 6, 0, 6.2832); c.fill();
+      c.globalAlpha = 1; c.beginPath(); c.arc(x, yy, 2.4, 0, 6.2832); c.fill();
+    }
+    // a little ledge at the start height: where he lies down after a fall and where he starts climbing again
+    var sd = tg.side < 0 ? -1 : 1, L = Math.max(10, Math.min(46 * tg.sc, (sd < 0 ? tg.rope : W - tg.rope) - 3)), ly = tg.S + 3;
+    c.fillStyle = '#8a5a2b'; c.fillRect(Math.min(x, x + sd * L), ly, L, 3.2);
+    c.fillStyle = '#d92b2b'; for (i = 0; i < L; i += 8) c.fillRect(Math.min(x, x + sd * L) + i, ly, Math.min(4, L - i), 3.2);
+    c.fillStyle = '#5a3a1b'; c.fillRect(Math.min(x, x + sd * L), ly + 3.2, L, 1.4);
+    // golden hook at the top
+    c.fillStyle = '#ffd23a'; c.strokeStyle = '#b8860b'; c.lineWidth = 1;
+    c.beginPath(); c.arc(x, top - 2, 3.4, 0, 6.2832); c.fill(); c.stroke();
+    c.restore();
+  }
+  /* lying down he is longer than he is wide: shrink him a little when the margin beside the frame is narrow */
+  function lieFit(q) { var avail = q.side < 0 ? q.x - 3 : W - 3 - q.x, need = 42 * q.sc + 2; return Math.max(0.35, Math.min(1, avail / need)); }
+  function santaBox() {
+    if (!santaCur) return null;
+    var q = santaCur, sc = q.sc, back = 27 * sc + 2, front = 13 * sc + 2;
+    if (q.mode === 'lie' || q.mode === 'wait') { sc = sc * lieFit(q); back = 42 * sc + 2; var l0 = q.side < 0 ? q.x - back : q.x - front, r0 = q.side < 0 ? q.x + front : q.x + back; return { left: l0, right: r0, top: q.y - 24 * sc - 2, bottom: q.y + 8 * sc + 2 }; }
+    var l = q.side < 0 ? q.x - back : q.x - front, r = q.side < 0 ? q.x + front : q.x + back;
+    return { left: l, right: r, top: q.y - 50 * sc - 2, bottom: q.y + 4 * sc + 2 };
   }
   function drawSantaOnPets(c) {
     if (!(GIFT && petOn)) return;
