@@ -27,11 +27,11 @@
 })();
 </script>
 <meta charset="UTF-8" />
-<script>window.NK_I18N_CFG={"base": "../", "anchors": [[".start-title", "prepend"]], "skip": ".piece,.hand-piece,.board,.sr-piece"};</script><script src="../i18n/i18n.js?v=20261202131417"></script>
+<script>window.NK_I18N_CFG={"base": "../", "anchors": [[".start-title", "prepend"]], "skip": ".piece,.hand-piece,.board,.sr-piece"};</script><script src="../i18n/i18n.js?v=20261202134117"></script>
 <!--nk-autoupdate--><script>
 /* 自動更新: 新しい版が公開されたら、安全なとき（タイトル画面など・試合中でない）だけ自動で読み込み直す。記録(localStorage)には触れない。 */
 (function () {
-  var PAGE_LABEL = '2026-12-02 13:14:17';
+  var PAGE_LABEL = '2026-12-02 13:41:17';
   var URL = '/shogi/version.json', KEY = 'nkReloadFor:shogi', EVERY = 60;
   function safe() { try { return !!(document.querySelector('.start-overlay') && !document.querySelector('.net-overlay, .nick-overlay, .start-cinematic, .rank-overlay, .end-overlay, .promo-dialog') && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))); } catch (e) { return false; } }
   var busy = false;
@@ -2508,6 +2508,29 @@ header.top .status { min-width: 0; overflow: hidden; }
   text-overflow: ellipsis;
   box-shadow: 0 1px 0 rgba(0,0,0,.28);
 }
+
+/* ===== ランキング名前の見切れ防止（絵文字・金の行でも必ず見える） ===== */
+.rank-card li .rk, .rank-card li .nm, .rank-card li .ms { position: relative; z-index: 1; }
+.rank-card .nm { min-width: 3.5em; }
+.rank-card .nm-t {
+  font-weight: 800;
+  font-synthesis: none;
+  line-height: 1.4;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.48);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+  text-shadow: 0 1px 2px #000, 0 0 3px #000;
+  color: #fff8e8;
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic",
+    "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+}
+.rank-card li.top1 .nm, .rank-card li.top2 .nm, .rank-card li.top3 .nm,
+.rank-card li.top1 .nm-t, .rank-card li.top2 .nm-t, .rank-card li.top3 .nm-t { font-weight: 800; }
+.rank-card li.top1 .nm-t { color: #fffef4; }
+.rank-card li.top2 .nm-t { color: #f6f8ff; }
+.rank-card li.top3 .nm-t { color: #fff0e0; }
+.rank-card .nm-t.rk-nm-short { font-size: 1.4em; font-weight: 400; width: max-content; max-width: 100%; padding: 1px 10px; }
 </style>
 <link rel="apple-touch-icon" href="/shogi/apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-title" content="7GET将棋" />
@@ -2554,7 +2577,7 @@ header.top .status { min-width: 0; overflow: hidden; }
   } catch (e) {}
 })();
 </script>
-<script defer src="../nk-deco.js?v=20261202131417" data-show=".start-overlay,.rank-overlay" data-pets=".start-overlay" data-hat=".start-title|.rank-head h2" data-rank=".rank-overlay" data-anchor=".start-title"></script>
+<script defer src="../nk-deco.js?v=20261202134117" data-show=".start-overlay,.rank-overlay" data-pets=".start-overlay" data-hat=".start-title|.rank-head h2" data-rank=".rank-overlay" data-anchor=".start-title"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -3839,7 +3862,7 @@ if (!window.__fitJustMarkResize) { window.__fitJustMarkResize = 1; addEventListe
           const li = document.createElement("li"); li.className = (e.id === me ? "me " : "") + (e.rank <= 3 ? "top" + e.rank : e.rank <= 10 ? "top10" : "");
           const rk = document.createElement("span"); rk.className = "rk";
           if (e.rank <= 3) rk.appendChild(medalCanvas(viewDiff, e.rank, 30)); else rk.textContent = String(e.rank);
-          const nm = document.createElement("span"); nm.className = "nm"; const nt = document.createElement("span"); nt.className = "nm-t"; nt.textContent = e.nickname + (e.id === me ? "（あなた）" : ""); if (e.rank === 1) nt.prepend(Object.assign(document.createElement("i"), { className: "rk-crown", textContent: "\u{1F451}" })); const md = document.createElement("span"); md.className = "rk-medals"; md.dataset.pid = e.id; nm.append(nt, md);
+          const nm = document.createElement("span"); nm.className = "nm"; const nt = document.createElement("span"); nt.className = "nm-t"; const nick = e.nickname || e.name || e.nick || "名無し"; nt.textContent = nick; if (Array.from(String(nick)).length <= 2) nt.classList.add("rk-nm-short"); if (e.id === me) { const you = document.createElement("small"); you.textContent = "（あなた）"; nt.appendChild(you); } if (e.rank === 1) nt.prepend(Object.assign(document.createElement("i"), { className: "rk-crown", textContent: "\u{1F451}" })); const md = document.createElement("span"); md.className = "rk-medals"; md.dataset.pid = e.id; nm.append(nt, md);
           const ms = document.createElement("span"); ms.className = "ms"; ms.textContent = formatMs(e.ms);
           const d = new Date(e.at); const wh = document.createElement("span"); wh.className = "when";
           wh.textContent = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -6061,8 +6084,8 @@ return __sealFn;})();
     }
   }
 
-    var SHOGI_VERSION_LABEL = "2026-12-02 13:14:17";
-  var SHOGI_BUILD_TIME = 1796184857744;
+    var SHOGI_VERSION_LABEL = "2026-12-02 13:41:17";
+  var SHOGI_BUILD_TIME = 1796186477939;
   (function paintShogiVersion() {
     var el = document.getElementById("app-version");
     if (el) el.textContent = SHOGI_VERSION_LABEL;
