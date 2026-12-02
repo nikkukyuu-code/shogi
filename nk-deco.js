@@ -7,7 +7,7 @@
    ?xmas=1 / ?xmas=0 で強制ON/OFF（確認用）。localStorage は使わない。 */
 (function () {
   'use strict';
-  if (window.__nkDeco) return; window.__nkDeco = { pets: function () { return pets; }, top: function () { return petTop; }, parts: function () { return PARTS; }, acts: function () { return Object.keys(ACTS); }, start: function (k, n) { startAct(pets[k], n); }, greet: function () { return GREET_ON; }, season: function () { return XM; }, day: function () { return DAY; }, gift: function () { return GIFT; }, climb: function () { return climbAnim; }, santaAt: function (clock) { window.__nkDecoHold = true; santaClock = clock; wallAt = -1e9; drawSantaLayer(0); return { cur: santaCur, box: santaBox() }; }, santaBox: function () { return santaBox(); }, santa: function () { return santaCur; }, story: function () { return pets ? { t: pets.storyT, ready: pets.ready, len: 24, dog: { x: pets.dog.x, dir: pets.dog.dir, vx: pets.dog.vx, act: pets.dog.act, j: pets.dog.j, rot: pets.dog.rot }, cat: { x: pets.cat.x, dir: pets.cat.dir, vx: pets.cat.vx, act: pets.cat.act, j: pets.cat.j, rot: pets.cat.rot } } : null; }, replay: function (T) {
+  if (window.__nkDeco) return; window.__nkDeco = { pets: function () { return pets; }, top: function () { return petTop; }, parts: function () { return PARTS; }, acts: function () { return Object.keys(ACTS); }, start: function (k, n) { startAct(pets[k], n); }, greet: function () { return GREET_ON; }, season: function () { return XM; }, day: function () { return DAY; }, gift: function () { return GIFT; }, celeb: function () { return CELEB; }, climb: function () { return climbAnim; }, santaAt: function (clock) { window.__nkDecoHold = true; santaClock = clock; wallAt = -1e9; drawSantaLayer(0); return { cur: santaCur, box: santaBox() }; }, santaBox: function () { return santaBox(); }, santa: function () { return santaCur; }, story: function () { return pets ? { t: pets.storyT, ready: pets.ready, len: 24, dog: { x: pets.dog.x, dir: pets.dog.dir, vx: pets.dog.vx, act: pets.dog.act, j: pets.dog.j, rot: pets.dog.rot }, cat: { x: pets.cat.x, dir: pets.cat.dir, vx: pets.cat.vx, act: pets.cat.act, j: pets.cat.j, rot: pets.cat.rot } } : null; }, replay: function (T) {
     window.__nkDecoHold = true;
     if (!pets) return null;
     T = Math.max(0, T || 0);
@@ -36,7 +36,7 @@
   }, boxes: function () {
       var hatsB = hats.filter(function (h) { return h.style.display !== 'none'; }).map(function (h) { return h.getBoundingClientRect(); });
       var badge = null;
-      var santa = (santaOn && !GIFT && santaPos) ? { left: santaPos.x - 18, right: santaPos.x + 18, top: santaPos.y - 48, bottom: santaPos.y + 4 } : (GIFT && petOn ? { left: W * 0.5 - 18, right: W * 0.5 + 18, top: petTop + GY - 48, bottom: petTop + GY + 4 } : null);
+      var santa = santaBox() || null;
       var pb = [];
       if (petOn && pets) pb = [petBoxVP(pets.dog), petBoxVP(pets.cat)];
       return { hats: hatsB, badge: badge, santa: santa, pets: pb, controls: ctlBoxes() };
@@ -69,7 +69,7 @@
     if (md[0] === 12 && md[1] >= 1 && md[1] <= 26) return md[1];
     return 0;
   }
-  var XM = inSeason(), GREET_ON = inGreet(), DAY = xmasDay(), GIFT = XM && DAY >= 25;
+  var XM = inSeason(), GREET_ON = inGreet(), DAY = xmasDay(), GIFT = XM && DAY >= 25, CELEB = XM && DAY >= 24;  /* 24–26: climb to the pets and celebrate, no fall */
 
   var GREET = { ja: 'メリークリスマス！', en: 'Merry Christmas!', 'zh-Hans': '圣诞快乐！', 'zh-Hant': '聖誕快樂！', ko: '메리 크리스마스!', es: '¡Feliz Navidad!', pt: 'Feliz Natal!', fr: 'Joyeux Noël !', de: 'Frohe Weihnachten!', it: 'Buon Natale!', ru: 'С Рождеством!', id: 'Selamat Natal!', th: 'สุขสันต์วันคริสต์มาส!', vi: 'Giáng sinh vui vẻ!', tr: 'Mutlu Noeller!', ar: 'عيد ميلاد مجيد!', hi: 'क्रिसमस की शुभकामनाएँ!', pl: 'Wesołych Świąt!' };
   function lang() {
@@ -731,12 +731,11 @@
   }
   function stepPets(dt) {
     var P = pets, d = P.dog, c = P.cat;
-    if (GIFT && petOn) {
+    if (CELEB && petOn) {
       if (d.act) stepPetAct(d, c, dt);
       if (c.act) stepPetAct(c, d, dt);
-      if (!d.act) reset(d);
-      if (!c.act) reset(c);
-      stepGift(dt);
+      if (!d.act && !c.act) stepCheerPets(dt);
+      if (GIFT) stepGift(dt);
       jCap(d); jCap(c);
       d.blink -= dt; c.blink -= dt;
       if (d.blink < -2) d.blink = 0.14; if (c.blink < -2.2) c.blink = 0.14;
@@ -948,7 +947,7 @@
     var order = [pets.dog, pets.cat].sort(function (a, b) { return (b.behind ? 1 : 0) - (a.behind ? 1 : 0) || a.x - b.x; });
     // behind を先に描く（他方の後ろに隠れる）
     if (pets.dog.behind) order = [pets.dog, pets.cat]; else if (pets.cat.behind) order = [pets.cat, pets.dog];
-    if (GIFT) drawSantaOnPets(c);
+    /* Santa stays on the frame (even on 24–25); only the gifts are drawn here */
     drawPet(c, order[0]); drawPet(c, order[1]); drawGifts(c); drawParts(c);
   }
   function petGround() {
@@ -994,15 +993,22 @@
   var climbAnim = { y: null, mode: 'climb', t: 0, S: 0, top: 0, P: 0 }, santaClock = 0, santaCur = null;
   /* Deterministic loop: climb from the date's start height to the TOP of the frame, wobble, slide down to the
      start height, catch his breath, climb again.  Nothing here is random. */
-  var CL = { vUp: 42, ramp: 0.7, wob: 1.7, lie: 1.8, wait: 0.6, shake: 1.6, stand: 0.7, stride: 26 };
+  var CL = { vUp: 42, ramp: 0.7, wob: 1.7, lie: 1.8, wait: 0.6, shake: 1.6, stand: 0.7, stride: 26, arrive: 1.2, cheer: 6 };
   CL.rec = CL.lie + CL.wait + CL.shake + CL.stand;   /* after the fall: lies dazed → waits a beat → shakes his head → stands up → climbs again */
   function santaState(tg, clock) {
     var R = Math.max(40, tg.S - tg.y1), tUp = R / CL.vUp + CL.ramp / 2;
-    var tS = Math.max(1.0, Math.min(1.7, 0.8 + R / 800)), P = tUp + CL.wob + tS + CL.rec;
+    var tS = Math.max(1.0, Math.min(1.7, 0.8 + R / 800));
+    var P = CELEB ? (tUp + CL.arrive + CL.cheer) : (tUp + CL.wob + tS + CL.rec);
     var c = clock % P, y, mode, ph = 0.6, d;
     if (c < tUp) {
       d = c < CL.ramp ? CL.vUp * c * c / (2 * CL.ramp) : CL.vUp * (c - CL.ramp / 2);
       d = Math.min(R, d); y = tg.S - d; mode = 'climb'; ph = d * 6.2832 / CL.stride;
+    } else if (CELEB) {
+      /* 12/24–26: reach the top and celebrate; do not fall */
+      y = tg.y1;
+      if (c < tUp + CL.arrive) { mode = 'arrive'; ph = (c - tUp) / CL.arrive; }
+      else { mode = 'cheer'; ph = c - tUp - CL.arrive; }
+      P = tUp + CL.arrive + CL.cheer;
     } else if (c < tUp + CL.wob) {
       var u = (c - tUp) / CL.wob; y = tg.y1 + 2.5 * Math.sin(u * 6.2832 * 2.5) * (1 - u); mode = 'wobble';
     } else if (c < tUp + CL.wob + tS) {
@@ -1100,34 +1106,198 @@
     if (cur && (!best || cur.b - cur.t > best.b - best.t)) best = cur;
     return best;
   }
+
+  function panelFrames() {
+    var out = [], L, i, e, q, seen = {}, k;
+    try { L = document.querySelectorAll('button,a[href],.btn,[role=button],.menu-panel,.menu-center,.start-card,.com-rank-panel,.menu-medals,.title-lv,.btn-col,.cpu-diff-block,.mode-block,header,.menu-brand,h1,.title-logo,.start-overlay,.start-nav'); } catch (err) { return out; }
+    for (i = 0; i < L.length; i++) {
+      e = L[i];
+      if (e.closest('.xm-hat,.xm-santa,.xm-banner,.nk-pets,' + CTL_SEL)) continue;
+      q = e.getBoundingClientRect();
+      if (q.width < 80 || q.height < 24 || q.left < 6 || q.left > W * 0.55 || q.bottom < 8 || q.top > H - 8) continue;
+      if (q.left < 8 && q.width > W * 0.92) continue;  /* skip full-bleed backgrounds, keep inset wide panels */
+      if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+      k = [Math.round(q.left / 2) * 2, Math.round(q.top / 2) * 2, Math.round(q.width / 2) * 2, Math.round(q.height / 2) * 2].join(',');
+      if (seen[k]) continue; seen[k] = 1;
+      out.push({ left: q.left, right: q.right, top: q.top, bottom: q.bottom });
+    }
+    return out;
+  }
+  function wallAtY(frames, y, prefer, sd) {
+    var best = null, i, f, edge, g, dist;
+    for (i = 0; i < frames.length; i++) {
+      f = frames[i];
+      if (y < f.top - 8 || y > f.bottom + 8) continue;
+      /* if a panel sits too close to the screen edge, cling a little further in so Santa stays on-screen */
+      var minE = 25;
+      edge = sd < 0 ? Math.max(f.left, minE) : Math.min(f.right, W - minE);
+      g = sd < 0 ? edge : W - edge;
+      if (g < 16) continue;
+      if (prefer == null) {
+        if (!best || (sd < 0 ? edge > best.edge : edge < best.edge)) best = { edge: edge, g: g };
+      } else {
+        dist = Math.abs(edge - prefer);
+        if (!best || dist < best.dist) best = { edge: edge, g: g, dist: dist };
+      }
+    }
+    return best;
+  }
+  function pathAt(tg, y) {
+    var pts = tg.path, i, u, a, b;
+    if (!pts || !pts.length) return { x: tg.x, rope: tg.rope, sc: tg.sc };
+    if (y >= pts[0].y) return pts[0];
+    if (y <= pts[pts.length - 1].y) return pts[pts.length - 1];
+    for (i = 0; i < pts.length - 1; i++) if (y <= pts[i].y && y >= pts[i + 1].y) {
+      a = pts[i]; b = pts[i + 1]; u = (a.y - y) / Math.max(1e-3, a.y - b.y);
+      return { x: a.x + (b.x - a.x) * u, rope: a.rope + (b.rope - a.rope) * u, sc: a.sc + (b.sc - a.sc) * u };
+    }
+    return pts[0];
+  }
   var tgCache = null, tgKey = '';
   function climbTarget() {
     var U = menuWall(), key = wallAt + '|' + W + 'x' + H + '|' + DAY + '|' + (petOn ? petTop : -1);
     if (tgCache && key === tgKey) return tgCache;
-    var C = ctlBoxes(), best = null, sd, k, blk = U.texts.concat(C);
+    var C = ctlBoxes(), best = null, sd, k, blk = U.texts.concat(C), frames = panelFrames();
+    var ts = document.querySelectorAll('button,a,input,select,textarea,[role=button],summary'), ti, te, tr;
+    for (ti = 0; ti < ts.length; ti++) {
+      te = ts[ti]; if (te.closest('.xm-hat,.xm-santa,.nk-pets,.nk-lang-list') || !te.getClientRects().length) continue;
+      tr = te.getBoundingClientRect();
+      if (tr.height < 14 || tr.width < 36 || tr.bottom < 0 || tr.top > H) continue;
+      blk.push({ left: tr.left + 2, right: tr.right - 2, top: tr.top, bottom: tr.bottom });
+    }
+    var tw2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), nd2, pe2, cs2, rg2, rr2, ri2, z2;
+    while ((nd2 = tw2.nextNode())) {
+      if (!nd2.nodeValue.trim()) continue;
+      pe2 = nd2.parentElement; if (!pe2 || pe2.closest('.xm-hat,.xm-santa,.xm-banner,.nk-pets,script,style,noscript,.nk-lang-list')) continue;
+      cs2 = getComputedStyle(pe2); if (cs2.display === 'none' || cs2.visibility === 'hidden' || cs2.opacity === '0') continue;
+      rg2 = document.createRange(); rg2.selectNodeContents(nd2); rr2 = rg2.getClientRects();
+      for (ri2 = 0; ri2 < rr2.length; ri2++) {
+        z2 = rr2[ri2]; if (z2.width < 2 || z2.height < 2 || z2.bottom < 0 || z2.top > H || z2.right < 0 || z2.left > W) continue;
+        blk.push({ left: z2.left, right: z2.right, top: z2.top, bottom: z2.bottom });
+      }
+    }
     var ve = document.querySelector('#app-version,#meta-version,#site-version,#site-meta,.build');
     if (ve && ve.getClientRects().length) { var vq = ve.getBoundingClientRect(); blk.push({ left: vq.left, right: vq.right, top: vq.top, bottom: vq.bottom }); }
+    if (petOn && pets) {
+      var pd = petBoxVP(pets.dog), pcc = petBoxVP(pets.cat);
+      blk.push({ left: pd.left - 8, right: pd.right + 8, top: pd.top - 8, bottom: pd.bottom + 8 });
+      blk.push({ left: pcc.left - 8, right: pcc.right + 8, top: pcc.top - 8, bottom: pcc.bottom + 8 });
+    }
     var floorY = Math.min(U.bottom + 2, footerTop() - 6, H - 8);
+    var isHubHome = /(?:^|\/)(?:index\.html)?$/.test(location.pathname) && !document.querySelector('#screen-menu,#screen-title,#scr-title,.start-overlay,.start-card,.menu-panel') && document.querySelectorAll('a[href*="shooting-online"],a[href*="househouse"],a[href*="nekotsuri"]').length >= 2;
+    if (isHubHome && W < 800) { best = { none: true }; tgCache = best; tgKey = key; return best; }
     for (k = 0; k < 2; k++) {
       sd = k ? 1 : -1;
-      var gutter = sd < 0 ? U.left : W - U.right;
-      var sc = Math.max(0.6, Math.min(1.3, (gutter - 10) / 38));
-      var rope = sd < 0 ? U.left - 4 : U.right + 4;
-      var x = sd < 0 ? rope - 7.2 * sc : rope + 7.2 * sc;
-      var bl = sd < 0 ? x - 27 * sc - 2 : x - 13 * sc - 2, br = sd < 0 ? x + 13 * sc + 2 : x + 27 * sc + 2;
-      var yLo = Math.max(U.top + 52 * sc + 2, petOn ? petTop + PH + 50 * sc : 0);
-      var run = freeRun(blk, bl, br, sc, yLo, floorY);
-      if (!run || run.b - run.t < 80) continue;
-      var y0 = run.b, y1 = run.t;
-      var cand = { x: x, rope: rope, side: sd, sc: sc, y0: y0, y1: y1, gutter: gutter, score: (y0 - y1) + Math.min(gutter, 80) * 0.5 };
-      if (sd < 0 && gutter >= 16) { best = cand; break; }  /* prefer the left edge whenever it has room, like the other title screens */
+      var edge0 = sd < 0 ? U.left : U.right, gutter0 = sd < 0 ? edge0 : W - edge0;
+      if (gutter0 < 16) continue;
+      /* keep previously hidden title screens hidden: only extend the path if the button-column itself already had a climb */
+      var scC = Math.max(0.6, Math.min(1.3, (gutter0 - 10) / 38)); scC = Math.min(scC, Math.max(0.28, ((sd < 0 ? edge0 - 4 : W - edge0 - 4) - 2) / 34.2));
+      var xC = sd < 0 ? edge0 - 4 - 7.2 * scC : edge0 + 4 + 7.2 * scC;
+      var blC = sd < 0 ? xC - 27 * scC - 2 : xC - 13 * scC - 2, brC = sd < 0 ? xC + 13 * scC + 2 : xC + 27 * scC + 2;
+      var yLoC = Math.max(U.top + 52 * scC + 2, petOn ? petTop + PH + 50 * scC : 0);
+      var runC = freeRun(U.texts.concat(C), blC, brC, scC, yLoC, floorY);
+      if (!runC || runC.b - runC.t < 80) continue;
+      if (!petOn) {
+        var cand0 = { x: xC, rope: sd < 0 ? edge0 - 4 : edge0 + 4, side: sd, sc: scC, y0: runC.b, y1: runC.t, gutter: gutter0, path: null, score: (runC.b - runC.t) + Math.min(gutter0, 80) * 0.5 };
+        if (sd < 0) { best = cand0; break; }
+        if (!best || cand0.score > best.score) best = cand0;
+        continue;
+      }
+      var pts = [], y, edge = edge0, winfo, sc, rope, x, bl, br, hit, i, q, t, bt, ok, runB = null, runT = null, bestRun = null, lastClear = null;
+      var yTopGoal = 8;
+      function pose(ed) {
+        var g = sd < 0 ? ed : W - ed;
+        var rp = sd < 0 ? ed - 4 : ed + 4;
+        var sc0 = Math.min(Math.max(0.5, Math.min(1.3, (g - 8) / 38)), Math.max(0.28, ((sd < 0 ? rp : W - rp) - 2) / 34.2));
+        var xx = sd < 0 ? rp - 7.2 * sc0 : rp + 7.2 * sc0;
+        return { edge: ed, x: xx, rope: rp, sc: sc0, g: g };
+      }
+      function blocked(po, yy) {
+        if (po.g < 12 || po.x < 0 || po.x > W) return true;
+        var b1 = sd < 0 ? po.x - 27 * po.sc - 2 : po.x - 13 * po.sc - 5;
+        var b2 = sd < 0 ? po.x + 13 * po.sc + 5 : po.x + 27 * po.sc + 2;
+        var tt = yy - 50 * po.sc - 2, bb = yy + 4 * po.sc + 2, jj, qq;
+        if (b1 < -1 || b2 > W + 1) return true;
+        for (jj = 0; jj < blk.length; jj++) { qq = blk[jj]; if (qq.right > b1 && qq.left < b2 && qq.top < bb && qq.bottom > tt) return true; }
+        return false;
+      }
+      for (y = floorY; y >= 4; y -= 4) {
+        winfo = wallAtY(frames, y, edge, sd) || wallAtY(frames, y, null, sd);
+        if (winfo) {
+          var nextE = winfo.edge;
+          /* don't snap back onto a panel when that pose would cover text */
+          if (sd < 0 && nextE > edge && blocked(pose(nextE), y)) { /* keep gutter edge */ }
+          else if (sd > 0 && nextE < edge && blocked(pose(nextE), y)) { /* keep gutter edge */ }
+          else edge = nextE;
+        }
+        var po = pose(edge);
+        if (blocked(po, y)) {
+          /* sidestep toward the gutter until the box is clear of text */
+          var e2, found = null, step = sd < 0 ? -2 : 2, lim = sd < 0 ? 12 : W - 12;
+          for (e2 = edge; sd < 0 ? e2 >= lim : e2 <= lim; e2 += step) {
+            po = pose(e2);
+            if (!blocked(po, y)) { found = po; break; }
+          }
+          if (found) { po = found; edge = found.edge; }
+          else {
+            var forced = pose(lim);
+            if (forced.g >= 12 && forced.x >= 0 && forced.x <= W) { po = forced; edge = forced.edge; }
+            else if (lastClear) { po = lastClear; edge = lastClear.edge; }
+          }
+        }
+        if (!blocked(po, y)) lastClear = { edge: po.edge, x: po.x, rope: po.rope, sc: po.sc, g: po.g };
+        pts.push({ y: y, edge: po.edge, x: po.x, rope: po.rope, sc: po.sc, g: po.g });
+        if (pts.length >= 2) {
+          var pv = pts[pts.length - 2], cu = pts[pts.length - 1];
+          if (Math.abs(cu.x - pv.x) > 3) {
+            pts.splice(pts.length - 1, 0, { y: pv.y, edge: cu.edge, x: cu.x, rope: cu.rope, sc: cu.sc, g: cu.g });
+          }
+        }
+      }
+      /* highest feet: beside / just under the pets. Language picker, back and title are in blk, so the path sidesteps or stops if it would cover them — they are not a full-width ceiling. */
+      sc = pts.length ? pts[pts.length - 1].sc : 0.8;
+      yTopGoal = petOn ? Math.max(8, petTop + PH + 8) : 8;
+      function betterRun(a, b) {
+        if (!b) return true;
+        var aTop = a.t <= yTopGoal + 24, bTop = b.t <= yTopGoal + 24;
+        if (aTop !== bTop) return aTop;
+        if ((a.b - a.t) !== (b.b - b.t)) return (a.b - a.t) > (b.b - b.t);
+        return a.t < b.t;
+      }
+      /* prefer a free run that reaches the pets; otherwise the longest */
+      for (i = 0; i < pts.length; i++) {
+        x = pts[i].x; sc = pts[i].sc; y = pts[i].y;
+        bl = sd < 0 ? x - 27 * sc - 2 : x - 13 * sc - 2;
+        br = sd < 0 ? x + 13 * sc + 2 : x + 27 * sc + 2;
+        t = y - 50 * sc - 2; bt = y + 4 * sc + 2; ok = (pts[i].g >= 16) && (y >= yTopGoal);
+        if (ok) {
+          for (var j = 0; j < blk.length; j++) { q = blk[j]; if (q.right > bl && q.left < br && q.top < bt && q.bottom > t) { ok = false; break; } }
+        }
+        if (ok) { if (runB == null) runB = y; runT = y; }
+        else { if (runB != null && betterRun({ b: runB, t: runT }, bestRun)) bestRun = { b: runB, t: runT }; runB = runT = null; }
+      }
+      if (runB != null && betterRun({ b: runB, t: runT }, bestRun)) bestRun = { b: runB, t: runT };
+      if (!bestRun || (bestRun.t > yTopGoal + 24 && bestRun.b - bestRun.t < 80)) {
+        var cand0 = { x: xC, rope: sd < 0 ? edge0 - 4 : edge0 + 4, side: sd, sc: scC, y0: runC.b, y1: runC.t, gutter: gutter0, path: null, score: (runC.b - runC.t) + Math.min(gutter0, 80) * 0.5 };
+        if (sd < 0) { best = cand0; break; }
+        if (!best || cand0.score > best.score) best = cand0;
+        continue;
+      }
+      /* trim path from the top of the free run down to the column floor (date-based start height needs the full height) */
+      var botY = Math.max(bestRun.b, runC.b);
+      var path = pts.filter(function (p) { return p.y <= botY + 0.5 && p.y >= bestRun.t - 0.5; });
+      if (path.length < 2) continue;
+      var topP = path[path.length - 1], botP = path[0];
+      var cand = { x: botP.x, rope: botP.rope, side: sd, sc: botP.sc, y0: botY, y1: bestRun.t, gutter: Math.max(gutter0, botP.g), path: path, score: (botY - bestRun.t) + Math.min(Math.max(gutter0, botP.g), 80) * 0.5 };
+      if (sd < 0 && gutter0 >= 16) { best = cand; break; }
       if (!best || cand.score > best.score) best = cand;
     }
     if (!best || best.gutter < 16) best = { none: true };
     if (best.none) { tgCache = best; tgKey = key; return best; }
     var f = DAY >= 24 ? 1 : Math.max(0, Math.min(1, (DAY - 1) / 23));
-    best.S = best.y0 - (best.y0 - best.y1 - 70) * f;   /* day 1 → bottom of the frame, day 24 → 70px below the top */
+    best.S = Math.max(best.y1, Math.min(best.y0, best.y0 - (best.y0 - best.y1 - 70) * f));
     best.f = f;
+    var atS = pathAt(best, best.S); best.x = atS.x; best.rope = atS.rope; best.sc = atS.sc;
     tgCache = best; tgKey = key;
     return best;
   }
@@ -1138,6 +1308,7 @@
       if (side >= 0) c.scale(-1, 1);
       if (scl && scl !== 1) c.scale(scl, scl);
       var wob = mood === 'wobble', slip = mood === 'slip' || wob, rec = mood === 'stand';
+      var cheer = mood === 'cheer' || mood === 'arrive';
       var lie = mood === 'lie' || mood === 'wait', shk = mood === 'shake', lim = lie || shk;   /* lim: limp, dazed limbs */
       var ease2 = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
       var gr = mood === 'stand' ? 0.3 + 0.7 * ease2(phIn * 1.3) : 1;   /* arms reach up to grab the frame again */
@@ -1195,6 +1366,18 @@
             c.fillStyle = '#1a1a1a';
             c.beginPath(); c.ellipse(hx, hy + 0.5, 3.3, 1.7, Math.sin(w) * 0.7, 0, 6.2832); c.fill();
           }
+          return;
+        }
+        if (cheer) {
+          var wv = RM ? 0.3 : Math.sin((phIn || 0) * 4.5 + (isArm ? 0 : 1.2));
+          if (isArm && !far) { hx = -12 + wv * 2; hy = -38 - wv * 10; }  /* wave toward the pets */
+          else if (isArm) { hx = 7.2; hy = -44; }
+          else if (!far) { hx = 6; hy = -4; }
+          else { hx = 7; hy = -8; }
+          c.strokeStyle = '#c01020'; c.lineWidth = far ? 2.6 : 3.3; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + (isArm ? -4 : 3), (sy + hy) / 2, hx, hy); c.stroke();
+          if (isArm) { c.fillStyle = '#f3d2b1'; c.beginPath(); c.arc(hx, hy, far ? 2.0 : 2.5, 0, 6.2832); c.fill(); }
+          else { c.fillStyle = '#1a1a1a'; c.beginPath(); c.ellipse(hx, hy + 0.5, 3.3, 1.7, 0.15, 0, 6.2832); c.fill(); }
           return;
         }
         var reach = isArm ? (-44 - u * 8) : (-6 - u * 7);
@@ -1340,11 +1523,32 @@
     for (i = 0; i < 10; i++) emit('heart', x + (Math.random() - 0.5) * 50, y - 20 - Math.random() * 24, { vx: (Math.random() - 0.5) * 50, vy: -28 - Math.random() * 24, size: 4 + Math.random() * 4, life: 1.4 });
     for (i = 0; i < 12; i++) emit('star', x + (Math.random() - 0.5) * 60, y - 16 - Math.random() * 28, { vx: (Math.random() - 0.5) * 40, vy: -18 - Math.random() * 20, size: 3 + Math.random() * 3, life: 1.2 });
   }
+  function stepCheerPets(dt) {
+    var d = pets.dog, c = pets.cat, t = santaClock, sx = santaPos.x || 0;
+    if (!pets.ready) {
+      placeStoryStart();
+      d.x = atX(0.40); c.x = atX(0.56);  /* mid-title, clear of the language picker */
+      d.dir = -1; c.dir = -1;
+    }
+    reset(d); reset(c);
+    standStill(d, dt); standStill(c, dt);
+    if (Math.abs(sx - d.x) > 6) faceTo(d, sx >= d.x ? 1 : -1, dt);
+    if (Math.abs(sx - c.x) > 6) faceTo(c, sx >= c.x ? 1 : -1, dt);
+    d.wagK = 3; c.wagK = 2.4; d.open = 1; c.open = 1;
+    var u = (t % 4);
+    d.j = hop((u * 0.8) % 1, 10); c.j = hop(((u + 0.5) * 0.8) % 1, 8);
+    if (Math.floor(t * 1.2) !== Math.floor((t - dt) * 1.2)) {
+      emit('heart', d.x + (Math.random() - 0.5) * 14, GY - 28, { vx: (Math.random() - 0.5) * 14, vy: -18, size: 4, life: 1 });
+      emit('star', c.x + (Math.random() - 0.5) * 14, GY - 26, { vx: (Math.random() - 0.5) * 14, vy: -16, size: 3.5, life: 1 });
+    }
+    if (d.mv || d.leg) d.ph += dt * 6;
+    if (c.mv || c.leg) c.ph += dt * 6;
+  }
   function stepGift(dt) {
     giftT += dt;
-    var d = pets.dog, c = pets.cat, t = giftT, mid = W * 0.5, sx = mid;
-    santaPos.x = sx; santaPos.y = petTop + GY;
-    var dGoal = mid - 66, cGoal = mid + 66, CC = ctlBoxes(), ci, cb;
+    var d = pets.dog, c = pets.cat, t = giftT, mid = W * 0.5;
+    var sx = santaPos.x, sy = Math.max(8, santaPos.y - petTop - 28);
+    var dGoal = d.x, cGoal = c.x, CC = ctlBoxes(), ci, cb;
     for (ci = 0; ci < CC.length; ci++) {   /* keep the two pets clear of the buttons / language picker */
       cb = CC[ci];
       if (cb.bottom > petTop + GY - 40 && cb.top < petTop + GY + 4) {
@@ -1369,10 +1573,10 @@
       if (!(giftOnce & 1)) {
         giftOnce |= 1;
         gifts = [
-          { k: 'bone', x: sx, y: GY - 28, tx: dGoal + 10, ty: GY - 8, t: 0 },
-          { k: 'ball', x: sx, y: GY - 28, tx: dGoal - 8, ty: GY - 4, t: 0 },
-          { k: 'fish', x: sx, y: GY - 28, tx: cGoal - 8, ty: GY - 8, t: 0 },
-          { k: 'yarn', x: sx, y: GY - 28, tx: cGoal + 10, ty: GY - 4, t: 0 }
+          { k: 'bone', x: sx, y: sy, tx: d.x + 10, ty: GY - 8, t: 0 },
+          { k: 'ball', x: sx, y: sy, tx: d.x - 8, ty: GY - 4, t: 0 },
+          { k: 'fish', x: sx, y: sy, tx: c.x - 8, ty: GY - 8, t: 0 },
+          { k: 'yarn', x: sx, y: sy, tx: c.x + 10, ty: GY - 4, t: 0 }
         ];
       }
     }
@@ -1401,8 +1605,8 @@
     if (t >= 6.6) {
       var lp = (t - 6.6) % 7;
       d.wagK = 2.8; d.open = 1; c.eyes = 1; c.wagK = 2.0;
-      faceAndGo(d, mid - 66, dt, 42, 180);
-      faceAndGo(c, mid + 66, dt, 42, 180);
+      faceAndGo(d, d.x, dt, 20, 120);
+      faceAndGo(c, c.x, dt, 20, 120);
       if (lp < 2.4) {
         faceTo(d, 1, dt); faceTo(c, -1, dt);
         d.j = hop((lp * 1.2) % 1, 12); d.leg = true;
@@ -1415,7 +1619,7 @@
       if (lp < 2) { c.paw1 = 1; c.j = hop((lp * 1.5) % 1, 6); }
       else if (lp < 4) { c.j = hop(((lp - 2) * 1.1) % 1, 10); c.open = 1; }
       else {
-        faceAndGo(c, sx + 66, dt, 45, 200);
+        faceAndGo(c, c.x, dt, 30, 120);
         c.tilt = -0.18; c.rot = -0.1; c.rpx = -5; c.rpy = 0; c.eyes = 1;
         if (Math.floor(t * 3) !== Math.floor((t - dt) * 3)) sparks(c, 1, 24);
       }
@@ -1427,10 +1631,10 @@
     }
     for (var i = 0; i < gifts.length; i++) {
       var g = gifts[i], u = Math.min(1, (t - 1.5) / 1.2);
-      if (t < 1.5) { g.x = sx; g.y = GY - 28; }
+      if (t < 1.5) { g.x = sx; g.y = sy; }
       else if (u < 1) {
         var e = u * u * (3 - 2 * u);
-        g.x = sx + (g.tx - sx) * e; g.y = GY - 28 + (g.ty - (GY - 28)) * e - Math.sin(u * Math.PI) * 22;
+        g.x = sx + (g.tx - sx) * e; g.y = sy + (g.ty - sy) * e - Math.sin(u * Math.PI) * 22;
       } else {
         var own = (g.k === 'bone' || g.k === 'ball') ? d : c;
         if (g.k === 'ball') {
@@ -1459,37 +1663,56 @@
   function drawSantaLayer(dt) {
     if (!santaCv || !santaOn) return;
     var c = santaCtx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, H);
-    if (GIFT && petOn) return;
     var tg = climbTarget();
     if (tg.none) { santaCur = null; climbAnim.P = 0; santaPos.y = -999; return; }
     if (!RM && !window.__nkDecoHold) santaClock += dt || 0;
     var st = santaState(tg, RM ? 0 : santaClock);
-    var y = RM ? tg.S : st.y;
-    santaPos.x = tg.x; santaPos.y = y;
-    santaCur = { x: tg.x, y: y, side: tg.side, sc: tg.sc, mode: RM ? 'climb' : st.mode, S: tg.S, y1: tg.y1, y0: tg.y0, f: tg.f };
+    var y = RM ? (CELEB ? tg.y1 : tg.S) : st.y;
+    var at = pathAt(tg, y);
+    santaPos.x = at.x; santaPos.y = y;
+    santaCur = { x: at.x, y: y, side: tg.side, sc: at.sc, mode: RM ? (CELEB ? 'cheer' : 'climb') : st.mode, S: tg.S, y1: tg.y1, y0: tg.y0, f: tg.f, rope: at.rope, path: tg.path, gutter: tg.gutter };
     climbAnim.y = y; climbAnim.mode = santaCur.mode; climbAnim.S = tg.S; climbAnim.top = tg.y1; climbAnim.P = st.P;
     drawRope(c, tg);
-    c.save(); c.translate(tg.x, y);
-    drawSantaFig(c, true, santaClock, tg.side, santaCur.mode, st.ph, tg.sc * ((santaCur.mode === 'lie' || santaCur.mode === 'wait') ? lieFit(santaCur) : 1));
+    if ((st.mode === 'cheer' || st.mode === 'arrive') && !RM) drawCheerFX(c, at.x, y, santaClock);
+    c.save(); c.translate(at.x, y);
+    drawSantaFig(c, true, santaClock, tg.side, santaCur.mode, st.ph, at.sc * ((santaCur.mode === 'lie' || santaCur.mode === 'wait') ? lieFit(santaCur) : 1));
     c.restore();
+  }
+  function drawCheerFX(c, x, y, t) {
+    var i, a, cols = ['#ffe36a', '#fff', '#ff8ad8', '#7ae0ff'];
+    c.save();
+    for (i = 0; i < 7; i++) {
+      a = t * 1.6 + i * 0.9;
+      c.globalAlpha = 0.55 + 0.45 * Math.sin(t * 4 + i);
+      c.fillStyle = cols[i % 4];
+      star(c, x + Math.cos(a) * 22, y - 36 + Math.sin(a * 1.3) * 10, 2.2 + (i % 3) * 0.4);
+    }
+    c.globalAlpha = 1; c.restore();
   }
   /* A candy-stripe rope with little lights hangs along the menu's side edge — the thing Santa climbs. */
   function drawRope(c, tg) {
-    var x = tg.rope, top = tg.y1 - 52 * tg.sc, bot = tg.y0 + 3, i, cols = ['#ff5a5a', '#ffd23a', '#5ad87a', '#6ab8ff'];
-    c.save(); c.lineCap = 'round';
-    c.strokeStyle = 'rgba(255,214,150,.28)'; c.lineWidth = 7;
-    c.beginPath(); c.moveTo(x, top); c.lineTo(x, bot); c.stroke();
-    c.strokeStyle = '#f6f1ea'; c.lineWidth = 3.2;
-    c.beginPath(); c.moveTo(x, top); c.lineTo(x, bot); c.stroke();
-    c.strokeStyle = '#d92b2b'; c.lineWidth = 3.2; c.setLineDash([5, 5]);
-    c.beginPath(); c.moveTo(x, top); c.lineTo(x, bot); c.stroke();
-    c.setLineDash([]);
-    var tw = RM ? 0.8 : 0.6 + 0.4 * Math.sin(santaClock * 3);
-    for (i = 0; top + 18 + i * 44 < bot - 6; i++) {
-      var yy = top + 18 + i * 44, k = RM ? 0.85 : 0.65 + 0.35 * Math.sin(santaClock * 3 + i * 1.7);
-      c.globalAlpha = 0.25 * k; c.fillStyle = cols[i % 4]; c.beginPath(); c.arc(x, yy, 6, 0, 6.2832); c.fill();
-      c.globalAlpha = 1; c.beginPath(); c.arc(x, yy, 2.4, 0, 6.2832); c.fill();
+    var pts = tg.path, x = tg.rope, top = tg.y1 - 52 * (pts && pts.length ? pts[pts.length - 1].sc : tg.sc), bot = tg.y0 + 3, i, cols = ['#ff5a5a', '#ffd23a', '#5ad87a', '#6ab8ff'];
+    function strokePath(width, color, dash) {
+      var j, p;
+      c.strokeStyle = color; c.lineWidth = width; if (dash) c.setLineDash(dash); else c.setLineDash([]);
+      c.beginPath();
+      if (pts && pts.length) {
+        p = pathAt(tg, bot); c.moveTo(p.rope, bot);
+        for (j = 0; j < pts.length; j++) c.lineTo(pts[j].rope, pts[j].y);
+        c.lineTo(pathAt(tg, tg.y1).rope, top);
+      } else { c.moveTo(x, top); c.lineTo(x, bot); }
+      c.stroke(); c.setLineDash([]);
     }
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    strokePath(7, 'rgba(255,214,150,.28)');
+    strokePath(3.2, '#f6f1ea');
+    strokePath(3.2, '#d92b2b', [5, 5]);
+    for (i = 0; top + 18 + i * 44 < bot - 6; i++) {
+      var yy = top + 18 + i * 44, pp = pathAt(tg, yy), k = RM ? 0.85 : 0.65 + 0.35 * Math.sin(santaClock * 3 + i * 1.7);
+      c.globalAlpha = 0.25 * k; c.fillStyle = cols[i % 4]; c.beginPath(); c.arc(pp.rope, yy, 6, 0, 6.2832); c.fill();
+      c.globalAlpha = 1; c.beginPath(); c.arc(pp.rope, yy, 2.4, 0, 6.2832); c.fill();
+    }
+    x = pathAt(tg, tg.S).rope;
     // a little ledge at the start height: where he lies down after a fall and where he starts climbing again
     var sd = tg.side < 0 ? -1 : 1, L = Math.max(10, Math.min(46 * tg.sc, (sd < 0 ? tg.rope : W - tg.rope) - 3)), ly = tg.S + 3;
     c.fillStyle = '#8a5a2b'; c.fillRect(Math.min(x, x + sd * L), ly, L, 3.2);
@@ -1501,7 +1724,7 @@
     c.restore();
   }
   /* lying down he is longer than he is wide: shrink him a little when the margin beside the frame is narrow */
-  function lieFit(q) { var avail = q.side < 0 ? q.x - 3 : W - 3 - q.x, need = 42 * q.sc + 2; return Math.max(0.35, Math.min(1, avail / need)); }
+  function lieFit(q) { var avail = q.side < 0 ? q.x - 3 : W - 3 - q.x, need = 42 * q.sc + 2; return Math.max(0.2, Math.min(1, avail / need)); }
   function santaBox() {
     if (!santaCur) return null;
     var q = santaCur, sc = q.sc, back = 27 * sc + 2, front = 13 * sc + 2;
@@ -1543,7 +1766,7 @@
       } else for (var i = 0; i < hats.length; i++) hats[i].style.display = 'none';
       santaOn = !!title && !!DAY;
       if (santaCv) {
-        santaCv.style.display = santaOn && !GIFT ? '' : 'none';
+        santaCv.style.display = santaOn ? '' : 'none';
       }
     } else {
       santaOn = false;
