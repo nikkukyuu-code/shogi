@@ -1120,6 +1120,7 @@
       if (!run || run.b - run.t < 80) continue;
       var y0 = run.b, y1 = run.t;
       var cand = { x: x, rope: rope, side: sd, sc: sc, y0: y0, y1: y1, gutter: gutter, score: (y0 - y1) + Math.min(gutter, 80) * 0.5 };
+      if (sd < 0 && gutter >= 16) { best = cand; break; }  /* prefer the left edge whenever it has room, like the other title screens */
       if (!best || cand.score > best.score) best = cand;
     }
     if (!best || best.gutter < 16) best = { none: true };
