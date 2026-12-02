@@ -2,11 +2,11 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
-<script>window.NK_I18N_CFG={"base": "", "anchors": [["h1", "prepend"]]};</script><script src="i18n/i18n.js?v=20261202001238"></script>
+<script>window.NK_I18N_CFG={"base": "", "anchors": [["h1", "prepend"]]};</script><script src="i18n/i18n.js?v=20261202100928"></script>
 <!--nk-autoupdate--><script>
 /* 自動更新: 新しい版が公開されたら、安全なとき（タイトル画面など・試合中でない）だけ自動で読み込み直す。記録(localStorage)には触れない。 */
 (function () {
-  var PAGE_LABEL = '2026-12-02 00:12:38';
+  var PAGE_LABEL = '2026-12-02 10:09:28';
   var URL = '/shogi/version.json', KEY = 'nkReloadFor:shogi-top', EVERY = 0;
   function safe() { try { return !!(true); } catch (e) { return false; } }
   var busy = false;
@@ -129,6 +129,14 @@
   .save-banner .home-tip li { margin: 1px 0; }
   .save-banner .home-tip .ht-n { margin: 0; font-size: 0.9em; opacity: 0.92; }
   .save-banner .home-tip a { color: inherit; font-weight: 900; }
+
+/* featured listing links (game16.net / game-ac.com article pages) */
+.nk-feat { display:flex; flex-direction:column; gap:6px; width:min(100%, 540px); margin:8px auto; padding:0 8px; box-sizing:border-box; position:relative; z-index:3; }
+.nk-feat-a { display:block; text-align:center; text-decoration:none; font-weight:800; font-size:clamp(0.68rem, 3.1vw, 0.92rem); line-height:1.3; padding:8px 10px; border-radius:12px; letter-spacing:0; overflow-wrap:anywhere; box-shadow:0 2px 0 rgba(0,0,0,.28), 0 4px 10px rgba(0,0,0,.18); }
+.nk-feat-hh { background:linear-gradient(180deg,#ffb44a,#e07814); color:#2a1400; border:2px solid #ffe09a; }
+.nk-feat-stb { background:linear-gradient(180deg,#5b8cff,#2a4ad4); color:#fff; border:2px solid #c5d6ff; }
+.nk-feat-a:hover, .nk-feat-a:focus-visible { filter:brightness(1.07); outline:none; }
+@media (max-height:700px){ .nk-feat{ gap:4px; margin:4px auto; } .nk-feat-a{ padding:5px 8px; font-size:clamp(0.62rem, 2.8vw, 0.8rem);} }
 </style>
 <link rel="apple-touch-icon" href="/shogi/apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-title" content="7GET将棋" />
@@ -139,6 +147,7 @@
     <p class="kicker">NIKKUKYUU-CODE</p>
     <h1>7GET将棋</h1>
     <p class="sub">歩以外7枚 or 玉取り — ゲームの説明</p>
+    <nav class="nk-feat" aria-label="掲載サイト"><a class="nk-feat-a nk-feat-hh" href="https://game16.net/burage/rpg/rts/trick-house-battle/" target="_blank" rel="noopener">トリックハウスバトル – 無料ゲームnetで紹介中</a><a class="nk-feat-a nk-feat-stb" href="https://game-ac.com/free/shooting/yoko/space-trick-battle/" target="_blank" rel="noopener">スペーストリックバトル – アクションゲームの庵で紹介中</a></nav>
   </header>
   <main>
     <article class="card">
@@ -180,8 +189,6 @@
     <a href="https://nikkukyuu-code.github.io/privacy.html">プライバシーポリシー</a>
     ·
     <a href="https://freegame-mugen.jp/cms/mt-cp.cgi?__mode=view&amp;blog_id=1&amp;id=13413" target="_blank" rel="noopener">フリーゲーム夢現</a>
-    ·
-    <a href="https://game-ac.com/" target="_blank" rel="noopener" style="white-space:nowrap">アクションゲームの庵</a>
   </footer>
 </body>
 </html>
