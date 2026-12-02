@@ -7,7 +7,14 @@
    ?xmas=1 / ?xmas=0 で強制ON/OFF（確認用）。localStorage は使わない。 */
 (function () {
   'use strict';
-  if (window.__nkDeco) return; window.__nkDeco = { pets: function () { return pets; }, top: function () { return petTop; }, parts: function () { return PARTS; }, acts: function () { return Object.keys(ACTS); }, start: function (k, n) { startAct(pets[k], n); }, greet: function () { return GREET_ON; }, season: function () { return XM; }, day: function () { return DAY; }, gift: function () { return GIFT; } };
+  if (window.__nkDeco) return; window.__nkDeco = { pets: function () { return pets; }, top: function () { return petTop; }, parts: function () { return PARTS; }, acts: function () { return Object.keys(ACTS); }, start: function (k, n) { startAct(pets[k], n); }, greet: function () { return GREET_ON; }, season: function () { return XM; }, day: function () { return DAY; }, gift: function () { return GIFT; }, climb: function () { return climbAnim; }, slip: function () { var tg = climbTarget(); if (climbAnim.y == null) climbAnim.y = tg.y; startSlip(tg); if (climbAnim.mode === 'slip') { climbAnim.t = climbAnim.dur * 0.45; stepClimb(0, tg); } }, boxes: function () {
+      var hatsB = hats.filter(function (h) { return h.style.display !== 'none'; }).map(function (h) { return h.getBoundingClientRect(); });
+      var badge = null;
+      var santa = (santaOn && !GIFT && santaPos) ? { left: santaPos.x - 18, right: santaPos.x + 18, top: santaPos.y - 48, bottom: santaPos.y + 4 } : (GIFT && petOn ? { left: W * 0.5 - 18, right: W * 0.5 + 18, top: petTop + GY - 48, bottom: petTop + GY + 4 } : null);
+      var pb = [];
+      if (petOn && pets) pb = [petBoxVP(pets.dog), petBoxVP(pets.cat)];
+      return { hats: hatsB, badge: badge, santa: santa, pets: pb, controls: ctlBoxes() };
+    } };
   var SC = document.currentScript, DS = (SC && SC.dataset) || {};
   var SRC = (SC && SC.src) || '';
   var RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -23,6 +30,7 @@
     } catch (e) { return [0, 0]; }
   }
   var dayParam = (function () { var m = /[?&]xmasday=(\d{1,2})/.exec(location.search); return m ? Math.max(1, Math.min(26, +m[1])) : 0; })();
+  var FORCE_SLIP = /[?&]slip=1(?:&|$)/.test(location.search);
   function inSeason() { var f = xmasForce(); if (f !== null) return f; if (dayParam) return true; var md = jstMD(); return md[0] === 12 && md[1] >= 1 && md[1] <= 26; }
   function inGreet() {
     var f = xmasForce(); if (f === false) return false;
@@ -38,26 +46,6 @@
   }
   var XM = inSeason(), GREET_ON = inGreet(), DAY = xmasDay(), GIFT = XM && DAY >= 25;
 
-  var LEFT = {
-    ja: function (n) { return n <= 0 ? '今日！' : 'あと' + n + '日'; },
-    en: function (n) { return n <= 0 ? 'Today!' : (n === 1 ? '1 day left' : n + ' days left'); },
-    'zh-Hans': function (n) { return n <= 0 ? '就是今天！' : '还有' + n + '天'; },
-    'zh-Hant': function (n) { return n <= 0 ? '就是今天！' : '還有' + n + '天'; },
-    ko: function (n) { return n <= 0 ? '오늘!' : n + '일 남음'; },
-    es: function (n) { return n <= 0 ? '¡Hoy!' : (n === 1 ? 'Falta 1 día' : 'Faltan ' + n + ' días'); },
-    pt: function (n) { return n <= 0 ? 'Hoje!' : (n === 1 ? 'Falta 1 dia' : 'Faltam ' + n + ' dias'); },
-    fr: function (n) { return n <= 0 ? "C'est aujourd'hui !" : (n === 1 ? 'Plus que 1 j' : 'Plus que ' + n + ' j'); },
-    de: function (n) { return n <= 0 ? 'Heute!' : (n === 1 ? 'Noch 1 Tag' : 'Noch ' + n + ' Tage'); },
-    it: function (n) { return n <= 0 ? 'Oggi!' : (n === 1 ? 'Manca 1 giorno' : 'Mancano ' + n + ' giorni'); },
-    ru: function (n) { return n <= 0 ? 'Сегодня!' : 'Осталось ' + n + ' дн.'; },
-    id: function (n) { return n <= 0 ? 'Hari ini!' : n + ' hari lagi'; },
-    th: function (n) { return n <= 0 ? 'วันนี้!' : 'อีก ' + n + ' วัน'; },
-    vi: function (n) { return n <= 0 ? 'Hôm nay!' : 'Còn ' + n + ' ngày'; },
-    tr: function (n) { return n <= 0 ? 'Bugün!' : n + ' gün kaldı'; },
-    ar: function (n) { return n <= 0 ? 'اليوم!' : 'باقي ' + n + ' يوم'; },
-    hi: function (n) { return n <= 0 ? 'आज!' : n + ' दिन बाकी'; },
-    pl: function (n) { return n <= 0 ? 'Dzisiaj!' : 'Zostało ' + n + ' dni'; }
-  };
   var GREET = { ja: 'メリークリスマス！', en: 'Merry Christmas!', 'zh-Hans': '圣诞快乐！', 'zh-Hant': '聖誕快樂！', ko: '메리 크리스마스!', es: '¡Feliz Navidad!', pt: 'Feliz Natal!', fr: 'Joyeux Noël !', de: 'Frohe Weihnachten!', it: 'Buon Natale!', ru: 'С Рождеством!', id: 'Selamat Natal!', th: 'สุขสันต์วันคริสต์มาส!', vi: 'Giáng sinh vui vẻ!', tr: 'Mutlu Noeller!', ar: 'عيد ميلاد مجيد!', hi: 'क्रिसमस की शुभकामनाएँ!', pl: 'Wesołych Świąt!' };
   function lang() {
     var c = '';
@@ -202,15 +190,72 @@
     '<circle cx="59" cy="24" r="7.2" fill="#fff"/><circle cx="57.5" cy="22.2" r="2.4" fill="#fff" opacity=".9"/>' +
     '<circle cx="20" cy="43.5" r="1.1" fill="#e8e8e8"/><circle cx="32" cy="44" r="1.1" fill="#e8e8e8"/><circle cx="44" cy="43.5" r="1.1" fill="#e8e8e8"/></svg>';
   var HAT_URI = svgUri(HAT);
+
+  var CTL_SEL = '.nk-lang-wrap,.nk-lang-btn,.nk-lang-lbl,.nk-lang-list,.langwrap,#lang,#lang2,label.langwrap,.sub-back,.backbtn,[data-back],#btnHome,#rpBack,#btn-ranking-back,.sumaho-corner,#menu-pt';
+  function unionBox(e) {
+    var r = e.getBoundingClientRect(), box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, k, i, cr, st;
+    k = e.querySelectorAll('*');
+    for (i = 0; i < k.length; i++) {
+      st = getComputedStyle(k[i]);
+      if (st.display === 'none' || st.visibility === 'hidden') continue;
+      cr = k[i].getBoundingClientRect();
+      if (cr.width < 1 || cr.height < 1) continue;
+      if (cr.left < box.left) box.left = cr.left;
+      if (cr.top < box.top) box.top = cr.top;
+      if (cr.right > box.right) box.right = cr.right;
+      if (cr.bottom > box.bottom) box.bottom = cr.bottom;
+    }
+    return box;
+  }
+  function ctlBoxes() {
+    var out = [], L, seen = []; try { L = document.querySelectorAll(CTL_SEL); } catch (e) { return out; }
+    for (var i = 0; i < L.length; i++) {
+      var e = L[i];
+      if (e.classList && e.classList.contains('nk-lang-list') && !e.classList.contains('open') && getComputedStyle(e).display === 'none') continue;
+      if (getComputedStyle(e).visibility === 'hidden') continue;
+      var r = unionBox(e);
+      if (r.right - r.left > 2 && r.bottom - r.top > 2 && r.bottom > 0 && r.top < H) {
+        var key = [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)].join(',');
+        if (seen.indexOf(key) >= 0) continue;
+        seen.push(key);
+        out.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, sel: e.className || e.id || e.tagName });
+      }
+    }
+    return out;
+  }
+  function hitsCtl(box, pad) {
+    pad = pad == null ? 4 : pad;
+    var C = ctlBoxes(), i, b;
+    for (i = 0; i < C.length; i++) {
+      b = C[i];
+      if (box.left < b.right + pad && box.right > b.left - pad && box.top < b.bottom + pad && box.bottom > b.top - pad) return b;
+    }
+    return null;
+  }
+  function petScale(p) { return p && p.k === 'cat' ? 0.7 : 1; }
+  function petBoxVP(p) {
+    var sc = petScale(p), j = (p.j || 0) * sc, w = 24 * sc, h = 40 * sc;
+    return { left: p.x + (p.shx || 0) - w, right: p.x + (p.shx || 0) + w * 1.15, top: petTop + GY - j - h, bottom: petTop + GY + 4 };
+  }
+  function xBlocked(x, sc) {
+    var w = 24 * sc;
+    return !!hitsCtl({ left: x - w, right: x + w, top: petTop + 8, bottom: petTop + PH - 4 }, 6);
+  }
+
   function firstTextRect(e) {
-    var w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT, null), n, skip = '.nk-lang-wrap,.nk-lang-list';
+    var w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT, null), n, skip = '.nk-lang-wrap,.nk-lang-list,.nk-lang-lbl,.langwrap,#lang,#lang2';
+    var best = null, ba = 0;
     while ((n = w.nextNode())) {
       if (!n.nodeValue.trim()) continue;
       if (n.parentElement && n.parentElement.closest(skip)) continue;
       var r = document.createRange(); r.selectNodeContents(n);
-      var rs = r.getClientRects(); if (rs.length && rs[0].width > 0) return rs[0];
+      var rs = r.getClientRects();
+      for (var i = 0; i < rs.length; i++) {
+        var a = rs[i].width * rs[i].height;
+        if (rs[i].width > 0 && a > ba) { ba = a; best = rs[i]; }
+      }
     }
-    return null;
+    return best;
   }
   function placeHats() {
     var sels = (DS.hat || 'h1').split('|'), targets = [];
@@ -221,12 +266,36 @@
       if (i === 0) logoR = r;
       var top = document.elementFromPoint(Math.min(W - 1, Math.max(0, r.left + r.width / 2)), Math.min(H - 1, Math.max(0, r.top + r.height / 2)));
       if (top && getComputedStyle(t).pointerEvents !== 'none' && !(t === top || t.contains(top) || top.contains(t))) { h.style.display = 'none'; continue; }
-      var sz = Math.max(18, Math.min(52, r.height * 1.05)), rtl = getComputedStyle(t).direction === 'rtl';
-      var x = rtl ? r.right - sz * 0.8 : r.left - sz * 0.28, y = r.top - sz * 0.62;
-      if (y < 0) y = 0;
-      if (y > H || x < -sz || x > W) { h.style.display = 'none'; continue; }
+      var rtl = getComputedStyle(t).direction === 'rtl';
+      var sz = Math.max(16, Math.min(34, r.height * 0.62));
+      var y = Math.max(0, r.top - sz * 0.48);
+      var hatBox = function (x, y, sz) { return { left: x - 2, top: y - 2, right: x + sz + 2, bottom: y + sz * 50 / 60 + 2 }; };
+      function startX(sz, y) {
+        var x = rtl ? r.right - sz * 0.62 : r.left + Math.min(8, Math.max(2, r.width * 0.04));
+        var C = ctlBoxes(), i, b;
+        for (i = 0; i < C.length; i++) {
+          b = C[i];
+          if (y < b.bottom + 10 && y + sz * 50 / 60 > b.top - 10) {
+            if (!rtl && b.right + 10 > x) x = b.right + 10;
+            if (rtl && b.left - 10 < x + sz) x = b.left - 10 - sz;
+          }
+        }
+        return x;
+      }
+      var x = startX(sz, y), tries = 0;
+      while (hitsCtl(hatBox(x, y, sz), 10) && tries < 24) {
+        tries++;
+        if (rtl) x -= 8; else x += 8;
+        if ((!rtl && x + sz > r.right + 4) || (rtl && x < r.left - 4)) {
+          if (sz <= 14) break;
+          sz = Math.max(14, sz * 0.82);
+          y = Math.max(0, r.top - sz * 0.4);
+          x = startX(sz, y);
+        }
+      }
+      if (y > H || x < -sz || x > W || x + sz < r.left - 8 || x > r.right + 8 || hitsCtl(hatBox(x, y, sz), 10)) { h.style.display = 'none'; continue; }
       h.style.display = ''; h.style.width = sz + 'px'; h.style.height = sz * 50 / 60 + 'px';
-      h.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) rotate(' + (rtl ? 12 : -12) + 'deg)';
+      h.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) rotate(' + (rtl ? 10 : -10) + 'deg)';
     }
     for (var j = targets.length; j < hats.length; j++) hats[j].style.display = 'none';
   }
@@ -311,7 +380,7 @@
   }
   function stepPet(p, o, lead, dt) {
     reset(p); DT = dt; p.blink -= dt; if (p.blink < -2.5 - Math.random() * 2) p.blink = 0.14;
-    var sp = (lead ? 60 : 66) * (p.k === 'cat' ? 1.08 : 1), lo = 18, hi = W - 18;
+    var sp = (lead ? 60 : 66) * (p.k === 'cat' ? 1.0 : 1), lo = 18, hi = W - 18, sc = petScale(p);
     if (p.act) {
       p.t += dt; var u = Math.min(1, p.t / p.d); ACTS[p.act].upd(p, u, p.act === 'hide' || p.act === 'highFive' || p.act === 'runOff' ? o : dt, p.act === 'runOff' ? o : undefined);
       if (p.t >= p.d) { p.act = null; p.rot = 0; }
@@ -323,7 +392,17 @@
       }
     }
     if (p.x < lo) p.x = lo; else if (p.x > hi) p.x = hi;
-    if (p.mv || p.leg) p.ph += dt * ((p.j && p.act !== 'dance') ? 5 : 12);
+    if (xBlocked(p.x, sc)) {
+      var g = 0;
+      while (xBlocked(p.x, sc) && g < 24) {
+        p.x += (p.dir > 0 ? -1 : 1) * 10;
+        g++;
+        if (p.x < lo || p.x > hi) { p.dir *= -1; p.x = Math.max(lo, Math.min(hi, p.x)); if (g > 2) break; }
+      }
+      p.dir *= -1;
+      if (p.x < lo) p.x = lo; else if (p.x > hi) p.x = hi;
+    }
+    if (p.mv || p.leg) p.ph += dt * ((p.j && p.act !== 'dance') ? 7 : 14);
   }
   function stepPets(dt) {
     var P = pets, d = P.dog, c = P.cat;
@@ -356,70 +435,141 @@
       q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt;
     }
   }
-  var SP = { dog: { body: '#e3ad72', belly: '#f6dcb4', dark: '#a8703a', ear: '#8a5424', patch: '#c78c4e' }, cat: { body: '#aeb3c4', belly: '#e6e8f0', dark: '#7d8296', ear: '#e8a0b0', patch: '#8f94a8' } };
+  var SP = { dog: { body: '#e8b57a', belly: '#ffe9c6', dark: '#8d5528', ear: '#c47a3e', earIn: '#f3b8a4', patch: '#c48a4e', eye: '#3b2214', furD: '#c48948', furL: '#f4d2a0' }, cat: { body: '#c8cbd6', belly: '#f6f7fa', dark: '#6f7486', ear: '#9aa0b0', earIn: '#f4b4be', patch: '#9aa0b2', eye: '#2faf6e', furD: '#8b90a0', furL: '#e8eaf1' } };
   function ell(c, x, y, rx, ry, col, rot) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, rot || 0, 0, 6.2832); c.fill(); }
   function drawPet(c, p) {
-    var s = SP[p.k], dog = p.k === 'dog', run = p.mv || p.leg, ph = p.ph, sw = Math.sin(ph), sw2 = Math.sin(ph + 3.14);
-    c.save(); c.translate(p.x + p.shx, GY - p.j); c.scale(p.dir * p.sx, 1);
-    c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(0, 1, Math.max(4, 15 - p.j * 0.25), 2.6, 0, 0, 6.2832); c.fill();
-    c.scale(1, p.sy);
-    if (p.rot) { c.translate(p.rpx, p.rpy); c.rotate(p.rot); c.translate(-p.rpx, -p.rpy); }
-    c.lineCap = 'round';
-    var wag = RM ? 0 : Math.sin(performance.now() / (run ? 70 : 160) * p.wagK + (dog ? 0 : 1.7));
-    c.strokeStyle = s.dark; c.lineWidth = 3.6; c.beginPath();
-    if (dog) { c.moveTo(-13, -15); c.lineTo(-20 + wag * 1.5, -22 - wag * 2.5 + (run ? 0 : 1)); }
-    else { c.moveTo(-12, -13); c.quadraticCurveTo(-24, -14 + wag * 2, -21 + wag * 2, -30); }
-    c.stroke();
-    c.strokeStyle = s.dark; c.lineWidth = 3.4;
-    var legs = [[-9, sw], [-5, sw2], [5, sw2], [9, sw]], air = p.j > 3;
-    for (var i = 0; i < 4; i++) {
-      var lx = legs[i][0], o = run ? legs[i][1] * 5 : 0, up = air ? -3 : 0;
-      c.beginPath(); c.moveTo(lx, -9);
-      if (i >= 2 && p.paws) c.lineTo(lx + 5, -13 - p.paws * 6 * (0.75 + 0.25 * Math.sin(p.t * 12)));
-      else if (i === 3 && p.paw1) c.lineTo(lx + 6, -12 - Math.abs(Math.sin(p.t * 9)) * 6);
-      else c.lineTo(lx + o, -1 + up - (run && Math.cos(ph + i * 1.6) > 0.5 ? 2 : 0));
-      c.stroke();
-    }
-    ell(c, -1, -13, dog ? 14 : 12.5, dog ? 8 : 7, s.body); ell(c, 0, -10, dog ? 10 : 9, 4, s.belly);
-    if (dog) ell(c, -4, -17, 6.5, 3.3, s.patch, -0.1);
-    else { c.strokeStyle = s.dark; c.lineWidth = 1.4; for (var k = -7; k <= 3; k += 5) { c.beginPath(); c.moveTo(k, -19.5); c.lineTo(k + 1, -15); c.stroke(); } }
-    var hy = -20, bob = run ? Math.sin(ph * 2) * 0.8 : 0;
-    c.save(); c.translate(0, bob); if (p.tilt) { c.translate(4, -15); c.rotate(p.tilt); c.translate(-4, 15); }
+    var s = SP[p.k], dog = p.k === 'dog', sc = petScale(p);
+    var run = p.mv || p.leg, ph = p.ph, air = (p.j || 0) > 3;
+    c.save();
+    c.translate(p.x + (p.shx || 0), GY - (p.j || 0) * sc);
+    c.scale((p.dir || 1) * (p.sx == null ? 1 : p.sx) * sc, (p.sy == null ? 1 : p.sy) * sc);
+    // shadow
+    c.fillStyle = 'rgba(0,0,0,.2)';
+    c.beginPath(); c.ellipse(0, 1.2, Math.max(3.5, 13 - (p.j || 0) * 0.3), 2.3, 0, 0, 6.2832); c.fill();
+    if (p.rot) { c.translate(p.rpx || 0, p.rpy || 0); c.rotate(p.rot); c.translate(-(p.rpx || 0), -(p.rpy || 0)); }
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    var wag = RM ? 0 : Math.sin(performance.now() / (run ? 65 : 150) * (p.wagK || 1) + (dog ? 0 : 1.7));
+    // ---- tail ----
     if (dog) {
-      ell(c, 11, hy, 7.5, 7, s.body); ell(c, 17, hy + 2, 4.8, 3.4, s.belly); ell(c, 20.5, hy + 0.8, 1.9, 1.5, '#222');
-      ell(c, 6.5, hy + 2, 3.2, 5.6, s.ear, 0.35 + (run ? Math.sin(ph * 2) * 0.25 : 0));
-      if (run || p.open || air) ell(c, 19, hy + 5.2, 1.5, 2.2, '#ff7b8c');
+      c.strokeStyle = s.dark; c.lineWidth = 4.2;
+      c.beginPath(); c.moveTo(-13, -15); c.quadraticCurveTo(-18 + wag, -20, -20 + wag * 1.8, -24 - wag * 2.6); c.stroke();
+      c.strokeStyle = s.furL; c.lineWidth = 2.1;
+      c.beginPath(); c.moveTo(-13, -15.5); c.quadraticCurveTo(-17 + wag, -19.5, -19 + wag * 1.6, -23 - wag * 2.2); c.stroke();
     } else {
-      ell(c, 10, hy, 7, 6.6, s.body);
-      c.fillStyle = s.body; c.beginPath(); c.moveTo(4.6, hy - 3); c.lineTo(5.6, hy - 11.5); c.lineTo(10, hy - 5.5); c.closePath(); c.fill();
-      c.beginPath(); c.moveTo(10, hy - 5.5); c.lineTo(14.8, hy - 11.5); c.lineTo(15.6, hy - 2.8); c.closePath(); c.fill();
-      c.fillStyle = s.ear; c.beginPath(); c.moveTo(6.2, hy - 5); c.lineTo(6.5, hy - 9); c.lineTo(9, hy - 5.8); c.closePath(); c.fill();
-      c.beginPath(); c.moveTo(11.2, hy - 5.8); c.lineTo(14, hy - 9); c.lineTo(14.4, hy - 4.8); c.closePath(); c.fill();
-      ell(c, 15.5, hy + 1.8, 3.6, 2.6, s.belly); ell(c, 17.8, hy + 0.6, 1.1, 0.8, '#e66f8a');
-      if (p.open) ell(c, 16.5, hy + 3.6, 1.7, 1.5, '#b33a55');
-      c.strokeStyle = 'rgba(60,60,80,.55)'; c.lineWidth = 0.7;
-      for (var w = -1; w <= 1; w += 2) { c.beginPath(); c.moveTo(16, hy + 2); c.lineTo(22, hy + 2 + w * 1.8); c.stroke(); }
+      c.strokeStyle = s.dark; c.lineWidth = 3.2;
+      c.beginPath(); c.moveTo(-12, -14); c.quadraticCurveTo(-24, -15 + wag * 2.4, -20 + wag * 2, -31 - wag); c.stroke();
+      c.strokeStyle = s.furL; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(-12, -14.5); c.quadraticCurveTo(-22, -15 + wag * 2, -19 + wag * 1.6, -28); c.stroke();
+      // tabby rings on tail
+      c.strokeStyle = s.furD; c.lineWidth = 1.1;
+      for (var ti = 0; ti < 3; ti++) { c.beginPath(); c.arc(-18 - ti * 1.2, -20 - ti * 3.2 + wag, 1.4, 0.2, 2.4); c.stroke(); }
     }
-    ell(c, dog ? 15.2 : 13.6, hy + 2.6, 2.4, 1.5, 'rgba(255,130,150,.45)');
-    var ex = dog ? 12.5 : 12, ey = hy - 1.5;
-    if (p.blink > 0 || p.eyes) { c.strokeStyle = '#222'; c.lineWidth = 1.3; c.beginPath(); if (p.eyes) { c.arc(ex, ey, 1.8, 0.15 * PI, 0.85 * PI); } else { c.moveTo(ex - 1.7, ey); c.lineTo(ex + 1.7, ey); } c.stroke(); }
-    else {
-      ell(c, ex, ey, 2.05, 2.25, '#fff');
-      ell(c, ex + 0.15, ey + 0.15, 1.45, 1.65, dog ? '#3a2414' : '#2a8f4a');
-      if (!dog) ell(c, ex + 0.25, ey + 0.2, 0.7, 1.35, '#111');
-      ell(c, ex + 0.55, ey - 0.7, 0.7, 0.7, '#fff');
-      ell(c, ex - 0.55, ey + 0.5, 0.35, 0.3, '#fff');
+    // ---- legs (smooth trot: diagonal pairs) ----
+    var legs = [
+      { x: -9, ph: ph },
+      { x: -4.5, ph: ph + PI },
+      { x: 4.5, ph: ph + PI },
+      { x: 9, ph: ph }
+    ];
+    for (var i = 0; i < 4; i++) {
+      var L = legs[i], fwd = 0, lift = 0;
+      if (run && !air) { fwd = Math.cos(L.ph) * 4.4; lift = Math.max(0, Math.sin(L.ph)) * 5.4; }
+      else if (air) lift = 3;
+      var x1 = L.x + fwd, y1 = -1 - lift;
+      if (i >= 2 && p.paws) { x1 = L.x + 5; y1 = -13 - p.paws * 6 * (0.75 + 0.25 * Math.sin((p.t || 0) * 12)); }
+      else if (i === 3 && p.paw1) { x1 = L.x + 6; y1 = -12 - Math.abs(Math.sin((p.t || 0) * 9)) * 6; }
+      c.strokeStyle = s.dark; c.lineWidth = dog ? 3.5 : 2.8;
+      c.beginPath(); c.moveTo(L.x, -9); c.quadraticCurveTo(L.x + fwd * 0.4, -5 - lift * 0.4, x1, y1); c.stroke();
+      // paw
+      c.fillStyle = dog ? s.dark : '#5a5e6c';
+      c.beginPath(); c.ellipse(x1, y1 + 0.6, dog ? 2.1 : 1.7, 1.3, 0, 0, 6.2832); c.fill();
     }
-    if (XM) { // サンタ帽（12/1〜12/26 のみ）
-      var bx = dog ? 10 : 9, by = hy - 6.2;
-      c.save(); c.translate(bx, by); c.rotate(-0.25);
-      c.fillStyle = '#d92b2b'; c.beginPath(); c.moveTo(-6, 1); c.quadraticCurveTo(-3, -9, 5, -10); c.quadraticCurveTo(9, -9, 9, -4); c.quadraticCurveTo(6, -6, 5, 1); c.closePath(); c.fill();
-      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, 1.4, 7, 2.1, 0, 0, 6.2832); c.fill();
-      c.beginPath(); c.arc(9, -4, 2.2, 0, 6.2832); c.fill();
+    // ---- body ----
+    var bob = run ? Math.sin(ph * 2) * 0.9 : 0;
+    c.save(); c.translate(0, bob);
+    // under shade
+    ell(c, -1, -12.2, dog ? 14.2 : 12.2, dog ? 8.2 : 7.1, s.furD);
+    ell(c, -1, -13.4, dog ? 13.6 : 11.8, dog ? 7.6 : 6.6, s.body);
+    // highlight
+    ell(c, -2, -16.4, dog ? 8 : 7, 3.2, s.furL);
+    // chest / belly
+    ell(c, 1.5, -10.2, dog ? 10.2 : 8.6, 4.2, s.belly);
+    if (dog) {
+      ell(c, -5, -16.6, 6.8, 3.4, s.patch, -0.12);
+      // back fur tufts
+      c.strokeStyle = s.furD; c.lineWidth = 1.1;
+      for (var ft = -8; ft <= 4; ft += 4) { c.beginPath(); c.moveTo(ft, -20.2); c.quadraticCurveTo(ft + 1.5, -22.4, ft + 3, -19.6); c.stroke(); }
+    } else {
+      c.strokeStyle = s.furD; c.lineWidth = 1.25;
+      for (var k = -7; k <= 3; k += 4.5) { c.beginPath(); c.moveTo(k, -19.6); c.quadraticCurveTo(k + 1.2, -16.5, k + 2.2, -14.8); c.stroke(); }
+    }
+    c.restore();
+    // ---- head ----
+    var hy = -20.2, hbob = run ? Math.sin(ph * 2 + 0.4) * 0.7 : 0;
+    c.save(); c.translate(0, hbob);
+    if (p.tilt) { c.translate(4, -15); c.rotate(p.tilt); c.translate(-4, 15); }
+    if (dog) {
+      // cheeks + head
+      ell(c, 11, hy, 7.8, 7.2, s.body);
+      ell(c, 10.2, hy - 1.6, 5.2, 3.4, s.furL);
+      ell(c, 17.2, hy + 2.1, 5.1, 3.6, s.belly);
+      // floppy ear
+      c.save(); c.translate(6.2, hy + 1.6); c.rotate(0.4 + (run ? Math.sin(ph * 2) * 0.22 : 0.08));
+      ell(c, 0, 0, 3.4, 6.4, s.ear); ell(c, 0.3, 0.6, 2, 4.2, s.earIn);
+      c.restore();
+      // nose
+      ell(c, 21, hy + 0.6, 2.1, 1.6, '#2a1a12');
+      c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(20.4, hy + 0.15, 0.55, 0, 6.2832); c.fill();
+      if (run || p.open || air) ell(c, 19.2, hy + 5.3, 1.7, 2.3, '#ff7b8c');
+    } else {
+      ell(c, 10.2, hy, 7.1, 6.6, s.body);
+      ell(c, 9.6, hy - 1.2, 4.6, 3, s.furL);
+      // ears
+      c.fillStyle = s.body;
+      c.beginPath(); c.moveTo(4.4, hy - 2.6); c.lineTo(5.2, hy - 12.2); c.lineTo(9.8, hy - 5.2); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(10.2, hy - 5.2); c.lineTo(15.2, hy - 12.4); c.lineTo(16, hy - 2.4); c.closePath(); c.fill();
+      c.fillStyle = s.earIn;
+      c.beginPath(); c.moveTo(6.0, hy - 4.8); c.lineTo(6.2, hy - 9.4); c.lineTo(8.8, hy - 5.4); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(11.4, hy - 5.4); c.lineTo(14.2, hy - 9.6); c.lineTo(14.8, hy - 4.6); c.closePath(); c.fill();
+      // muzzle
+      ell(c, 15.6, hy + 1.9, 3.8, 2.7, s.belly);
+      ell(c, 18.0, hy + 0.55, 1.15, 0.85, '#e66f8a');
+      if (p.open) ell(c, 16.6, hy + 3.6, 1.6, 1.4, '#b33a55');
+      c.strokeStyle = 'rgba(50,50,70,.6)'; c.lineWidth = 0.7;
+      for (var w = -1; w <= 1; w += 1) {
+        if (!w) continue;
+        c.beginPath(); c.moveTo(16.4, hy + 2.1); c.lineTo(23, hy + 2.1 + w * 2.0); c.stroke();
+      }
+    }
+    // blush
+    ell(c, dog ? 15.4 : 13.4, hy + 2.8, 2.6, 1.6, 'rgba(255,120,140,.42)');
+    // ---- eyes (big and shiny) ----
+    var ex = dog ? 12.6 : 12.0, ey = hy - 1.6;
+    if (p.blink > 0 || p.eyes) {
+      c.strokeStyle = '#2a1a12'; c.lineWidth = 1.4; c.beginPath();
+      if (p.eyes) c.arc(ex, ey, 2.0, 0.12 * PI, 0.88 * PI);
+      else { c.moveTo(ex - 2.0, ey); c.quadraticCurveTo(ex, ey + 0.4, ex + 2.0, ey); }
+      c.stroke();
+    } else {
+      ell(c, ex, ey, 2.55, 2.85, '#fff');
+      ell(c, ex + 0.15, ey + 0.2, 1.7, 1.95, dog ? s.eye : s.eye);
+      ell(c, ex + 0.2, ey + 0.35, 0.95, 1.25, '#141014');
+      ell(c, ex + 0.75, ey - 0.85, 0.95, 0.95, '#fff');
+      ell(c, ex - 0.55, ey + 0.7, 0.4, 0.35, 'rgba(255,255,255,.85)');
+      if (!dog) { c.strokeStyle = 'rgba(20,60,40,.35)'; c.lineWidth = 0.6; c.beginPath(); c.arc(ex, ey + 0.15, 1.85, 0.15 * PI, 0.85 * PI); c.stroke(); }
+    }
+    if (XM) {
+      var bx = dog ? 10.2 : 9.2, by = hy - 6.6;
+      c.save(); c.translate(bx, by); c.rotate(-0.28);
+      c.fillStyle = '#d92b2b'; c.beginPath(); c.moveTo(-6.2, 1.2); c.quadraticCurveTo(-2.5, -9.5, 5.6, -10.5); c.quadraticCurveTo(9.5, -9.2, 9.6, -3.6); c.quadraticCurveTo(6, -6, 5.2, 1.2); c.closePath(); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, 1.6, 7.2, 2.2, 0, 0, 6.2832); c.fill();
+      c.beginPath(); c.arc(9.6, -3.6, 2.35, 0, 6.2832); c.fill();
       c.restore();
     }
-    c.restore(); c.restore();
+    c.restore();
+    c.restore();
   }
+
   function heart(c, x, y, s) { c.beginPath(); c.moveTo(x, y + s * 0.9); c.bezierCurveTo(x - s * 1.7, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4); c.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.7, y - s * 0.2, x, y + s * 0.9); c.fill(); }
   function star(c, x, y, s) { c.beginPath(); c.moveTo(x, y - s); c.quadraticCurveTo(x, y, x + s, y); c.quadraticCurveTo(x, y, x, y + s); c.quadraticCurveTo(x, y, x - s, y); c.quadraticCurveTo(x, y, x, y - s); c.fill(); }
   function drawIcon(c, ic, x, y) {
@@ -477,8 +627,8 @@
     if (y < -10 || y > PH + 10) return;
     var hit = null, best = 1e9;
     [pets.dog, pets.cat].forEach(function (p) {
-      var cx = p.x + (p.shx || 0), dx = Math.abs(x - cx), top = GY - 48 - (p.j || 0), bot = GY + 8;
-      if (dx <= 30 && y >= top && y <= bot && dx < best) { best = dx; hit = p; }
+      var sc = petScale(p), cx = p.x + (p.shx || 0), dx = Math.abs(x - cx), top = GY - 48 * sc - (p.j || 0) * sc, bot = GY + 8;
+      if (dx <= 30 * sc && y >= top && y <= bot && dx < best) { best = dx; hit = p; }
     });
     if (!hit) return;
     var u = document.elementFromPoint(e.clientX, e.clientY);
@@ -500,15 +650,54 @@
   function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
   var tickN = 0;
   /* ================= サンタ（12/1〜24は枠を登る、25〜26はいぬと猫にプレゼント） ================= */
-  var santaCv = null, santaCtx = null, santaOn = false, santaPos = { x: 24, y: 0 }, giftT = 0, giftOnce = 0, gifts = [], dayBadge = null;
+  var santaCv = null, santaCtx = null, santaOn = false, santaPos = { x: 24, y: 0 }, giftT = 0, giftOnce = 0, gifts = [];
+  var climbAnim = { y: null, mode: 'climb', t: 0, rollT: 1.2, from: 0, to: 0, dur: 0.8 };
+  function startSlip(tg) {
+    if (RM || !tg) return;
+    var y = climbAnim.y == null ? tg.y : climbAnim.y;
+    var room = tg.y0 - y;
+    if (room < 22) return;
+    var drop = Math.min(room - 6, 52 + Math.random() * 40);
+    climbAnim.mode = 'slip';
+    climbAnim.t = 0;
+    climbAnim.from = y;
+    climbAnim.to = y + drop;
+    climbAnim.dur = 0.72 + Math.random() * 0.22;
+    climbAnim.y = y;
+  }
+  function stepClimb(dt, tg) {
+    if (climbAnim.y == null) climbAnim.y = tg.y;
+    if (RM) { climbAnim.y = tg.y; climbAnim.mode = 'climb'; return; }
+    var goal = tg.y;
+    if (FORCE_SLIP && climbAnim.mode === 'climb' && climbAnim.rollT > 1.5) climbAnim.rollT = 0.25;
+    if (climbAnim.mode === 'slip') {
+      climbAnim.t += dt;
+      var u = Math.min(1, climbAnim.t / climbAnim.dur);
+      var e = u * u * (1.15 - 0.15 * u);
+      climbAnim.y = climbAnim.from + (climbAnim.to - climbAnim.from) * e;
+      if (u >= 1) { climbAnim.mode = 'recover'; climbAnim.t = 0; }
+    } else if (climbAnim.mode === 'recover') {
+      climbAnim.y -= 95 * dt;
+      if (climbAnim.y <= goal) {
+        climbAnim.y = goal; climbAnim.mode = 'climb'; climbAnim.t = 0;
+        climbAnim.rollT = FORCE_SLIP ? 2.2 : (3.6 + Math.random() * 2.8);
+      }
+    } else {
+      if (climbAnim.y > goal + 1) climbAnim.y = Math.max(goal, climbAnim.y - 55 * dt);
+      else if (climbAnim.y < goal - 2) climbAnim.y = Math.min(goal, climbAnim.y + 40 * dt);
+      else climbAnim.y = goal;
+      climbAnim.rollT -= dt;
+      if (climbAnim.rollT <= 0) {
+        climbAnim.rollT = FORCE_SLIP ? 2.2 : (3.6 + Math.random() * 2.8);
+        if (FORCE_SLIP || Math.random() < 0.2) startSlip(tg);
+      }
+    }
+  }
+
   function initSanta() {
     if (santaCv || !XM || !DAY) return;
     santaCv = el('canvas', 'xm-santa'); fixedStyle(santaCv, 9999); santaCv.style.display = 'none';
     document.body.appendChild(santaCv); santaCtx = santaCv.getContext('2d'); sizeSanta();
-    dayBadge = el('div', 'xm-days'); fixedStyle(dayBadge, 10000);
-    var leftFn = LEFT[lang()] || LEFT.en;
-    dayBadge.textContent = leftFn(Math.max(0, 25 - DAY));
-    document.body.appendChild(dayBadge);
   }
   function sizeSanta() {
     if (!santaCv) return;
@@ -536,8 +725,10 @@
     var fr = menuFrame(), wallL = fr.left, wallR = fr.right;
     var leftRoom = wallL, rightRoom = W - wallR;
     var useR = rightRoom > leftRoom && rightRoom > 18;
-    var x = useR ? Math.min(W - 18, wallR + 4) : Math.max(18, wallL - 4);
-    if (!useR && wallL < 28) x = Math.min(36, Math.max(18, wallL + 8));
+    // origin sits just off the frame so hands (local +x ≈ 7) hook the wall
+    var x = useR ? wallR + 6 : wallL - 6;
+    if (x < 16) x = 16;
+    if (x > W - 16) x = W - 16;
     var y0 = Math.min(H - 26, Math.max(fr.bottom - 4, H - 36));
     var y1;
     if (petOn) y1 = petTop + GY - 2;
@@ -546,51 +737,171 @@
     var prog = Math.min(1, Math.max(0, (DAY - 1) / 24));
     return { x: x, y: y0 + (y1 - y0) * prog, y0: y0, y1: y1, prog: prog, side: useR ? 1 : -1 };
   }
-  function drawSantaFig(c, climb, t, side) {
-    var bob = (!RM && climb) ? Math.sin(t * 9) * 2.2 : (!RM ? Math.sin(t * 3) * 0.8 : 0);
-    var cl = (!RM && climb) ? Math.sin(t * 9) : 0;
-    c.save(); c.translate(0, -bob);
-    if (climb) c.scale(side < 0 ? 1 : -1, 1);
-    c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(0, 2, 11, 2.4, 0, 0, 6.2832); c.fill();
-    c.save(); c.translate(climb ? -11 : -13, climb ? -18 + cl : -16); c.rotate(climb ? -0.5 : -0.35);
-    c.fillStyle = '#8b1e2d'; c.beginPath(); c.ellipse(0, 0, 9, 11, 0.2, 0, 6.2832); c.fill();
-    c.fillStyle = '#5a121c'; c.beginPath(); c.ellipse(-1, 2, 6, 7, 0.2, 0, 6.2832); c.fill();
-    c.fillStyle = '#ffd23a'; c.fillRect(-3, -12, 6, 3); c.beginPath(); c.arc(0, -13, 2.2, 0, 6.2832); c.fill();
-    c.fillStyle = '#2ee36a'; c.beginPath(); c.arc(4, -2, 2.2, 0, 6.2832); c.fill();
-    c.fillStyle = '#5ab0ff'; c.beginPath(); c.arc(-4, 3, 2, 0, 6.2832); c.fill();
-    c.restore();
-    c.strokeStyle = '#c01020'; c.lineWidth = 3.4; c.lineCap = 'round';
-    var u1 = climb ? cl * 4 : 0, u2 = climb ? -cl * 4 : 0;
-    c.beginPath(); c.moveTo(-3, -10); c.lineTo(-6 - u1 * 0.2, -1 + (climb ? u1 * 0.15 : 0)); c.stroke();
-    c.beginPath(); c.moveTo(3, -10); c.lineTo(5 - u2 * 0.2, -1 + (climb ? u2 * 0.15 : 0)); c.stroke();
-    c.fillStyle = '#1b1b1b';
-    c.beginPath(); c.ellipse(-6, (climb ? u1 * 0.15 : 0), 3.3, 1.8, -0.2, 0, 6.2832); c.fill();
-    c.beginPath(); c.ellipse(5, (climb ? u2 * 0.15 : 0), 3.3, 1.8, 0.2, 0, 6.2832); c.fill();
-    c.fillStyle = '#d92b2b'; c.beginPath(); c.ellipse(0, -16, 9.5, 11, 0, 0, 6.2832); c.fill();
-    c.fillStyle = '#fff'; c.fillRect(-9.5, -9, 19, 2.4);
-    c.fillStyle = '#222'; c.fillRect(-9.5, -12.2, 19, 3.2);
-    c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(0, -10.6, 1.6, 0, 6.2832); c.fill();
-    c.strokeStyle = '#d92b2b'; c.lineWidth = 3.2;
+  function drawSantaFig(c, climb, t, side, mood) {
+    c.save();
     if (climb) {
-      c.beginPath(); c.moveTo(6, -20); c.lineTo(8, -32 - cl * 2); c.stroke();
-      c.beginPath(); c.moveTo(-5, -18); c.lineTo(-3, -30 + cl * 2); c.stroke();
-      c.fillStyle = '#f3d2b1'; c.beginPath(); c.arc(8, -33 - cl * 2, 2.3, 0, 6.2832); c.fill();
-      c.beginPath(); c.arc(-3, -31 + cl * 2, 2.3, 0, 6.2832); c.fill();
+      // local +x is toward the wall; flip when hanging on the right edge
+      if (side >= 0) c.scale(-1, 1);
+      var slip = mood === 'slip', rec = mood === 'recover';
+      var ph = RM ? 0.6 : (t * (slip ? 17 : rec ? 10.5 : 7.2));
+      var upA = Math.sin(ph), upB = Math.sin(ph + Math.PI);
+      var bob = RM ? 0 : (slip ? Math.sin(t * 22) * 1.8 : -Math.abs(Math.cos(ph)) * (rec ? 3.2 : 2.4));
+      c.translate(-1, bob - 2);
+      if (slip) c.rotate(-0.55 + Math.sin(t * 16) * 0.18);
+      // shadow
+      c.fillStyle = 'rgba(0,0,0,.2)';
+      c.beginPath(); c.ellipse(-2, 3, 8, 2.1, 0, 0, 6.2832); c.fill();
+      // sack on the BACK (away from the wall)
+      c.save();
+      c.translate(slip ? -15 : -13, slip ? -2 : -17);
+      c.rotate(slip ? (-1.45 + Math.sin(t * 16) * 0.35) : (-0.55 + (RM ? 0 : Math.sin(ph) * 0.06)));
+      c.fillStyle = '#7a1826';
+      c.beginPath(); c.ellipse(0, 1, 8.2, 10.5, 0.15, 0, 6.2832); c.fill();
+      c.fillStyle = '#5a101c';
+      c.beginPath(); c.ellipse(-1.2, 3, 5.4, 6.5, 0.15, 0, 6.2832); c.fill();
+      c.fillStyle = '#e8b82a';
+      c.fillRect(-2.6, -10.5, 5.4, 2.8);
+      c.beginPath(); c.arc(0, -11.6, 2, 0, 6.2832); c.fill();
+      c.fillStyle = '#2ee36a'; c.beginPath(); c.arc(3.4, -1.5, 2, 0, 6.2832); c.fill();
+      c.fillStyle = '#5ab0ff'; c.beginPath(); c.arc(-3.2, 3.2, 1.8, 0, 6.2832); c.fill();
+      c.fillStyle = '#ff6b4a'; c.beginPath(); c.arc(1.6, 5.4, 1.6, 0, 6.2832); c.fill();
+      c.restore();
+      // far (lower) limbs first, then body, then near limbs — cling to the wall at +x
+      function limb(far, isArm, u) {
+        var sx = isArm ? -2 : -3, sy = isArm ? -20 : -10;
+        if (slip) {
+          var w = t * (isArm ? 20 : 17) + (far ? 2.1 : 0) + (isArm ? 0 : 1.2);
+          var hx, hy;
+          if (isArm && !far) { hx = -8 + Math.sin(w) * 7; hy = -28 + Math.cos(w) * 8; } // near arm flails up
+          else if (isArm) { hx = 2 + Math.sin(w) * 6; hy = -14 + Math.cos(w) * 7; } // far arm grabs at the bag
+          else if (!far) { hx = 4 + Math.sin(w) * 7; hy = 4 + Math.cos(w) * 5; }
+          else { hx = -6 + Math.sin(w) * 6; hy = 2 + Math.cos(w) * 5; }
+          c.strokeStyle = '#c01020'; c.lineWidth = far ? 2.6 : 3.3; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + Math.sin(w) * 5, (sy + hy) / 2, hx, hy); c.stroke();
+          if (isArm) {
+            c.fillStyle = '#f3d2b1';
+            c.beginPath(); c.arc(hx, hy, far ? 2.0 : 2.5, 0, 6.2832); c.fill();
+          } else {
+            c.fillStyle = '#1a1a1a';
+            c.beginPath(); c.ellipse(hx, hy + 0.5, 3.3, 1.7, Math.sin(w) * 0.7, 0, 6.2832); c.fill();
+          }
+          return;
+        }
+        var reach = isArm ? (-31 - u * 7.5) : (-1 + u * 5.2);
+        var midX = isArm ? (1 + (far ? -1.2 : 0.4)) : (0.5 + (far ? -1 : 0.6));
+        var midY = isArm ? (sy + reach) / 2 : -6;
+        var hx = 7.2, hy = reach;
+        c.strokeStyle = isArm ? '#c01020' : '#c01020';
+        c.lineWidth = far ? 2.6 : 3.3;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(sx, sy);
+        c.quadraticCurveTo(midX + 3.5, midY, hx, hy);
+        c.stroke();
+        if (isArm) {
+          c.fillStyle = '#f3d2b1';
+          c.beginPath(); c.arc(hx, hy, far ? 2.0 : 2.35, 0, 6.2832); c.fill();
+          // fingers hooking the wall
+          c.strokeStyle = '#e8c4a0'; c.lineWidth = 1.1;
+          c.beginPath(); c.moveTo(hx + 0.6, hy - 1.4); c.lineTo(hx + 2.6, hy - 2.2); c.stroke();
+        } else {
+          c.fillStyle = '#1a1a1a';
+          c.beginPath(); c.ellipse(hx + 0.4, hy + 0.6, 3.4, 1.7, 0.15, 0, 6.2832); c.fill();
+        }
+      }
+      limb(true, true, upB);
+      limb(true, false, upA);
+      // body — profile, belly toward the wall
+      c.fillStyle = '#d92b2b';
+      c.beginPath(); c.ellipse(-1.5, -16, 7.2, 11.2, 0.18, 0, 6.2832); c.fill();
+      c.fillStyle = '#fff'; c.fillRect(-8, -9.2, 13.5, 2.3);
+      c.fillStyle = '#222'; c.fillRect(-8, -12.2, 13.5, 3.1);
+      c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(0.6, -10.6, 1.55, 0, 6.2832); c.fill();
+      // near limbs (on top)
+      limb(false, true, upA);
+      limb(false, false, upB);
+      // head in profile, facing the wall
+      c.fillStyle = '#f3d2b1';
+      c.beginPath(); c.ellipse(1.2, -29.2, 5.6, 6.0, 0.1, 0, 6.2832); c.fill();
+      // nose toward wall
+      c.beginPath(); c.ellipse(6.2, -28.2, 1.7, 1.25, 0.2, 0, 6.2832); c.fill();
+      c.fillStyle = '#e07a7a'; c.beginPath(); c.arc(6.6, -28.0, 0.7, 0, 6.2832); c.fill();
+      // beard flowing down the chest, still leaving the profile
+      c.fillStyle = '#fff';
+      c.beginPath();
+      c.moveTo(-2.4, -26.5);
+      c.quadraticCurveTo(-3.2, -18, 3.2, -17.5);
+      c.quadraticCurveTo(7.2, -20.5, 5.6, -26);
+      c.quadraticCurveTo(1, -23.5, -2.4, -26.5);
+      c.fill();
+      if (slip) {
+        // motion dashes (falling)
+        c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2; c.lineCap = 'round';
+        for (var mi = 0; mi < 3; mi++) { c.beginPath(); c.moveTo(-7 - mi * 2.2, -36 - mi * 3); c.lineTo(-7 - mi * 2.2, -28 - mi * 3); c.stroke(); }
+        c.fillStyle = '#fff';
+        c.beginPath(); c.ellipse(3.8, -30.4, 2.7, 2.9, 0.05, 0, 6.2832); c.fill();
+        c.strokeStyle = '#3a2a22'; c.lineWidth = 0.85; c.stroke();
+        c.fillStyle = '#222';
+        c.beginPath(); c.arc(4.15, -29.8, 0.62, 0, 6.2832); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(4.6, -30.6, 0.45, 0, 6.2832); c.fill();
+        c.fillStyle = '#6a2030';
+        c.beginPath(); c.ellipse(5.6, -24.8, 1.8, 2.05, 0.2, 0, 6.2832); c.fill();
+        c.fillStyle = 'rgba(200,235,255,.95)';
+        c.beginPath(); c.ellipse(-6.2, -29.2 + Math.sin(t * 11) * 0.7, 1.35, 2.1, -0.4, 0, 6.2832); c.fill();
+        c.beginPath(); c.ellipse(-3.2, -34.5, 1.0, 1.5, -0.2, 0, 6.2832); c.fill();
+      } else {
+        c.fillStyle = '#222';
+        c.beginPath(); c.arc(3.4, -30.2, 0.95, 0, 6.2832); c.fill();
+        c.fillStyle = '#fff';
+        c.beginPath(); c.arc(3.7, -30.5, 0.35, 0, 6.2832); c.fill();
+      }
+      // hat
+      c.fillStyle = '#d92b2b';
+      c.beginPath();
+      c.moveTo(-5.4, -33.2);
+      c.quadraticCurveTo(-1.5, -47, 9.5, -41.5);
+      c.quadraticCurveTo(5, -36, 5.6, -32.6);
+      c.closePath(); c.fill();
+      c.fillStyle = '#fff';
+      c.beginPath(); c.ellipse(0.4, -33.0, 7.0, 2.2, 0.1, 0, 6.2832); c.fill();
+      c.beginPath(); c.arc(10.0, -41.6, 2.45, 0, 6.2832); c.fill();
     } else {
-      var wv = !RM ? Math.sin(t * 4) * 5 : 0;
+      var bob = RM ? 0 : Math.sin(t * 3) * 0.8;
+      c.translate(0, -bob);
+      c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(0, 2, 11, 2.4, 0, 0, 6.2832); c.fill();
+      // sack on the back
+      c.save(); c.translate(-13, -16); c.rotate(-0.35);
+      c.fillStyle = '#8b1e2d'; c.beginPath(); c.ellipse(0, 0, 9, 11, 0.2, 0, 6.2832); c.fill();
+      c.fillStyle = '#5a121c'; c.beginPath(); c.ellipse(-1, 2, 6, 7, 0.2, 0, 6.2832); c.fill();
+      c.fillStyle = '#ffd23a'; c.fillRect(-3, -12, 6, 3); c.beginPath(); c.arc(0, -13, 2.2, 0, 6.2832); c.fill();
+      c.fillStyle = '#2ee36a'; c.beginPath(); c.arc(4, -2, 2.2, 0, 6.2832); c.fill();
+      c.fillStyle = '#5ab0ff'; c.beginPath(); c.arc(-4, 3, 2, 0, 6.2832); c.fill();
+      c.restore();
+      c.strokeStyle = '#c01020'; c.lineWidth = 3.4; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-3, -10); c.lineTo(-6, -1); c.stroke();
+      c.beginPath(); c.moveTo(3, -10); c.lineTo(5, -1); c.stroke();
+      c.fillStyle = '#1b1b1b';
+      c.beginPath(); c.ellipse(-6, 0, 3.3, 1.8, -0.2, 0, 6.2832); c.fill();
+      c.beginPath(); c.ellipse(5, 0, 3.3, 1.8, 0.2, 0, 6.2832); c.fill();
+      c.fillStyle = '#d92b2b'; c.beginPath(); c.ellipse(0, -16, 9.5, 11, 0, 0, 6.2832); c.fill();
+      c.fillStyle = '#fff'; c.fillRect(-9.5, -9, 19, 2.4);
+      c.fillStyle = '#222'; c.fillRect(-9.5, -12.2, 19, 3.2);
+      c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(0, -10.6, 1.6, 0, 6.2832); c.fill();
+      var wv = RM ? 0 : Math.sin(t * 4) * 5;
+      c.strokeStyle = '#d92b2b'; c.lineWidth = 3.2;
       c.beginPath(); c.moveTo(7, -20); c.lineTo(14, -24 - wv); c.stroke();
       c.beginPath(); c.moveTo(-7, -19); c.lineTo(-13, -12); c.stroke();
       c.fillStyle = '#f3d2b1'; c.beginPath(); c.arc(14, -24 - wv, 2.3, 0, 6.2832); c.fill();
       c.beginPath(); c.arc(-13, -12, 2.3, 0, 6.2832); c.fill();
+      c.fillStyle = '#f3d2b1'; c.beginPath(); c.arc(0, -29, 6.4, 0, 6.2832); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-5.4, -27); c.quadraticCurveTo(0, -16, 5.4, -27); c.quadraticCurveTo(0, -22, -5.4, -27); c.fill();
+      c.beginPath(); c.ellipse(0, -25.2, 5.2, 3.2, 0, 0, 6.2832); c.fill();
+      c.fillStyle = '#222'; c.beginPath(); c.arc(-1.8, -30, 0.85, 0, 6.2832); c.fill(); c.beginPath(); c.arc(1.6, -30, 0.85, 0, 6.2832); c.fill();
+      c.fillStyle = '#e07a7a'; c.beginPath(); c.arc(0, -27.6, 1, 0, 3.14); c.fill();
+      c.fillStyle = '#d92b2b'; c.beginPath(); c.moveTo(-6.5, -33); c.quadraticCurveTo(-2, -46, 8, -42); c.quadraticCurveTo(4, -36, 5.5, -33); c.closePath(); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, -33, 7.2, 2.3, 0, 0, 6.2832); c.fill();
+      c.beginPath(); c.arc(8.5, -42, 2.5, 0, 6.2832); c.fill();
     }
-    c.fillStyle = '#f3d2b1'; c.beginPath(); c.arc(0, -29, 6.4, 0, 6.2832); c.fill();
-    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-5.4, -27); c.quadraticCurveTo(0, -16, 5.4, -27); c.quadraticCurveTo(0, -22, -5.4, -27); c.fill();
-    c.beginPath(); c.ellipse(0, -25.2, 5.2, 3.2, 0, 0, 6.2832); c.fill();
-    c.fillStyle = '#222'; c.beginPath(); c.arc(-1.8, -30, 0.85, 0, 6.2832); c.fill(); c.beginPath(); c.arc(1.6, -30, 0.85, 0, 6.2832); c.fill();
-    c.fillStyle = '#e07a7a'; c.beginPath(); c.arc(0, -27.6, 1, 0, 3.14); c.fill();
-    c.fillStyle = '#d92b2b'; c.beginPath(); c.moveTo(-6.5, -33); c.quadraticCurveTo(-2, -46, 8, -42); c.quadraticCurveTo(4, -36, 5.5, -33); c.closePath(); c.fill();
-    c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, -33, 7.2, 2.3, 0, 0, 6.2832); c.fill();
-    c.beginPath(); c.arc(8.5, -42, 2.5, 0, 6.2832); c.fill();
     c.restore();
   }
   function burstJoy(x, y) {
@@ -602,7 +913,7 @@
     giftT += dt;
     var d = pets.dog, c = pets.cat, t = giftT, mid = W * 0.5, sx = mid;
     santaPos.x = sx; santaPos.y = petTop + GY;
-    var dGoal = mid - 36, cGoal = mid + 38;
+    var dGoal = mid - 36, cGoal = mid + 30;
     if (t < 1.4) {
       d.dir = d.x < dGoal ? 1 : -1; c.dir = c.x < cGoal ? 1 : -1;
       d.x += Math.max(-70 * dt, Math.min(70 * dt, dGoal - d.x));
@@ -686,7 +997,9 @@
   function drawGifts(c) {
     for (var i = 0; i < gifts.length; i++) {
       var g = gifts[i];
+      var catG = (g.k === 'fish' || g.k === 'yarn');
       c.save(); c.translate(g.x, g.y); if (g.ang) c.rotate(g.ang * 0.3);
+      if (catG) c.scale(0.72, 0.72);
       drawIcon(c, g.k, 0, 0); c.restore();
     }
   }
@@ -695,28 +1008,14 @@
     var c = santaCtx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, H);
     var t = performance.now() / 1000;
     if (GIFT && petOn) {
-      if (dayBadge) dayBadge.style.display = 'none';
       return;
     }
     var tg = climbTarget();
-    santaPos.x = tg.x; santaPos.y = tg.y;
-    c.save(); c.translate(tg.x, tg.y);
-    drawSantaFig(c, true, t, tg.side);
+    stepClimb(dt || 0, tg);
+    santaPos.x = tg.x; santaPos.y = climbAnim.y;
+    c.save(); c.translate(tg.x, climbAnim.y);
+    drawSantaFig(c, true, t, tg.side, climbAnim.mode);
     c.restore();
-    if (dayBadge) {
-      var fn = LEFT[lang()] || LEFT.en, txt = fn(Math.max(0, 25 - DAY));
-      dayBadge.textContent = txt;
-      var bw = Math.min(130, 12 + txt.length * 8);
-      var bx = tg.x + (tg.side > 0 ? -bw - 6 : 14);
-      if (bx < 2) bx = tg.x + 14;
-      if (bx + bw > W - 2) bx = Math.max(2, tg.x - bw - 6);
-      var by = tg.y - 62;
-      if (by < 22) by = tg.y + 8;
-      dayBadge.style.display = '';
-      dayBadge.style.left = Math.round(bx) + 'px';
-      dayBadge.style.top = Math.round(by) + 'px';
-      dayBadge.style.transform = 'none';
-    }
   }
   function drawSantaOnPets(c) {
     if (!(GIFT && petOn)) return;
@@ -753,12 +1052,10 @@
       santaOn = !!title && !!DAY;
       if (santaCv) {
         santaCv.style.display = santaOn && !GIFT ? '' : 'none';
-        if (!santaOn && dayBadge) dayBadge.style.display = 'none';
       }
     } else {
       santaOn = false;
       if (santaCv) santaCv.style.display = 'none';
-      if (dayBadge) dayBadge.style.display = 'none';
     }
     if (petCv) {
       if (wantPets !== petOn) { petOn = wantPets; if (!wantPets) petCv.style.display = 'none'; }

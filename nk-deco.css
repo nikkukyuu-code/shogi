@@ -1,5 +1,5 @@
 /* nk-deco.css — クリスマス飾り（nk-deco.js が 12/1〜12/26 JST の間だけ読み込む）。全部 pointer-events:none */
-.xm-glow,.xm-garland,.xm-cane,.xm-banner,.xm-hat,.xm-corner,.xm-santa,.xm-days{pointer-events:none}
+.xm-glow,.xm-garland,.xm-cane,.xm-banner,.xm-hat,.xm-corner,.xm-santa{pointer-events:none}
 .xm-glow{position:fixed;inset:0;z-index:9990;display:none;
   background:radial-gradient(140px 110px at 0 0,rgba(255,60,60,.24),transparent 70%),radial-gradient(140px 110px at 100% 0,rgba(60,220,110,.22),transparent 70%),radial-gradient(200px 90px at 50% 100%,rgba(255,215,90,.14),transparent 75%),radial-gradient(180px 80px at 80% 30%,rgba(255,255,255,.06),transparent 70%)}
 .xm-garland{position:fixed;left:0;right:0;top:0;height:24px;z-index:10002;display:none;overflow:hidden}
@@ -38,11 +38,3 @@ html.xm-rank #screen-ranking h2,html.xm-rank .rank-head h2,html.xm-rank .rk-head
 }
 
 .xm-santa{position:fixed;left:0;top:0;pointer-events:none}
-.xm-days{position:fixed;z-index:10000;pointer-events:none;padding:2px 7px;border-radius:999px;
-  font:800 11px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans JP","Noto Sans Thai","Noto Sans Arabic","Noto Sans Devanagari",sans-serif;
-  color:#fff;background:linear-gradient(180deg,#c1272d,#9b1c24);border:1.5px solid #ffd700;
-  box-shadow:0 1px 4px rgba(0,0,0,.35);white-space:nowrap;letter-spacing:.02em;text-shadow:0 1px 1px rgba(0,0,0,.5)}
-@media (prefers-reduced-motion:reduce){
-  .xm-garland i,.xm-hat-in{animation:none!important}
-  .xm-banner{transition:none!important}
-}
