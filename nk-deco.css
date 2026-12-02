@@ -1,0 +1,29 @@
+/* nk-deco.css — クリスマス飾り（nk-deco.js が 12/1〜12/26 JST の間だけ読み込む）。全部 pointer-events:none */
+.xm-glow,.xm-garland,.xm-cane,.xm-banner,.xm-hat{pointer-events:none}
+.xm-glow{position:fixed;inset:0;z-index:9990;display:none;
+  background:radial-gradient(120px 90px at 0 0,rgba(255,60,60,.20),transparent 70%),radial-gradient(120px 90px at 100% 0,rgba(60,220,110,.18),transparent 70%),radial-gradient(160px 70px at 50% 100%,rgba(255,215,90,.10),transparent 75%)}
+.xm-garland{position:fixed;left:0;right:0;top:0;height:20px;z-index:10002;display:none;overflow:hidden}
+.xm-garland i{position:absolute;inset:0;background-repeat:repeat-x;background-size:96px 20px;background-position:0 -1px;display:block}
+.xm-garland .xm-g-a{animation:xmTw 1.6s ease-in-out infinite alternate}
+.xm-garland .xm-g-b{animation:xmTw 1.6s ease-in-out -.8s infinite alternate}
+@keyframes xmTw{from{opacity:1}to{opacity:.35}}
+.xm-cane{position:fixed;left:0;right:0;top:0;height:5px;z-index:10001;display:none;
+  background:repeating-linear-gradient(-45deg,#e63946 0 6px,#fff 6px 12px);box-shadow:0 1px 6px rgba(255,255,255,.35)}
+html.xm-on .xm-glow,html.xm-on .xm-garland{display:block}
+html.xm-rank .xm-cane{display:block}
+.xm-hat{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.55));will-change:transform}
+.xm-banner{position:fixed;left:50%;top:24px;transform:translate(-50%,-30px);z-index:10003;max-width:92vw;padding:6px 16px;border-radius:999px;
+  font:800 14px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans JP","Noto Sans Thai","Noto Sans Arabic","Noto Sans Devanagari",sans-serif;
+  color:#fff;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.6);
+  background:linear-gradient(90deg,#c1272d,#1f8a4c);border:2px solid #ffd700;box-shadow:0 0 14px rgba(255,215,0,.6),0 3px 8px rgba(0,0,0,.4);
+  opacity:0;visibility:hidden;transition:opacity .45s,transform .45s,visibility 0s .45s}
+.xm-banner.xm-show{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .45s,transform .45s}
+/* 見出しにほんのり赤・緑・金 */
+html.xm-on .game-title,html.xm-on .start-title,html.xm-on h1.logo,html.xm-on .logo-main,html.xm-on #title,html.xm-on header h1,html.xm-on #screen-title .title-logo{
+  text-shadow:0 0 8px rgba(255,70,70,.55),0 0 16px rgba(60,220,110,.35),0 1px 0 rgba(255,215,0,.6)}
+html.xm-rank #screen-ranking h2,html.xm-rank .rank-head h2,html.xm-rank .rk-heading,html.xm-rank #rpTitle,html.xm-rank #screen-ranking .sub-head h2{
+  text-shadow:0 0 6px rgba(255,80,80,.7),0 0 14px rgba(255,215,0,.55),0 0 22px rgba(60,220,110,.4)}
+@media (prefers-reduced-motion:reduce){
+  .xm-garland i{animation:none!important}
+  .xm-banner{transition:none!important}
+}
