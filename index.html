@@ -2,11 +2,11 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
-<script>window.NK_I18N_CFG={"base": "", "anchors": [["h1", "prepend"]]};</script><script src="i18n/i18n.js?v=20261202100928"></script>
+<script>window.NK_I18N_CFG={"base": "", "anchors": [["h1", "prepend"]]};</script><script src="i18n/i18n.js?v=20261202120907"></script>
 <!--nk-autoupdate--><script>
 /* 自動更新: 新しい版が公開されたら、安全なとき（タイトル画面など・試合中でない）だけ自動で読み込み直す。記録(localStorage)には触れない。 */
 (function () {
-  var PAGE_LABEL = '2026-12-02 10:09:28';
+  var PAGE_LABEL = '2026-12-02 12:09:07';
   var URL = '/shogi/version.json', KEY = 'nkReloadFor:shogi-top', EVERY = 0;
   function safe() { try { return !!(true); } catch (e) { return false; } }
   var busy = false;
@@ -137,6 +137,51 @@
 .nk-feat-stb { background:linear-gradient(180deg,#5b8cff,#2a4ad4); color:#fff; border:2px solid #c5d6ff; }
 .nk-feat-a:hover, .nk-feat-a:focus-visible { filter:brightness(1.07); outline:none; }
 @media (max-height:700px){ .nk-feat{ gap:4px; margin:4px auto; } .nk-feat-a{ padding:5px 8px; font-size:clamp(0.62rem, 2.8vw, 0.8rem);} }
+
+/* compact one-row pills on game title/menu screens so the footer stays in view */
+.nk-feat-short { display: none; }
+#screen-menu .nk-feat,
+#screen-title .nk-feat,
+#scr-title .nk-feat,
+.start-card .nk-feat,
+#nkFeat.nk-feat {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 4px;
+  width: calc(100% - 10px);
+  max-width: 360px;
+  margin: 2px auto;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+#screen-menu .nk-feat-full,
+#screen-title .nk-feat-full,
+#scr-title .nk-feat-full,
+.start-card .nk-feat-full,
+#nkFeat .nk-feat-full { display: none; }
+#screen-menu .nk-feat-short,
+#screen-title .nk-feat-short,
+#scr-title .nk-feat-short,
+.start-card .nk-feat-short,
+#nkFeat .nk-feat-short { display: inline; }
+#screen-menu .nk-feat-a,
+#screen-title .nk-feat-a,
+#scr-title .nk-feat-a,
+.start-card .nk-feat-a,
+#nkFeat .nk-feat-a {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 5px;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  border-radius: 999px;
+  border-width: 1.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 0 rgba(0,0,0,.28);
+}
 </style>
 <link rel="apple-touch-icon" href="/shogi/apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-title" content="7GET将棋" />
@@ -147,7 +192,7 @@
     <p class="kicker">NIKKUKYUU-CODE</p>
     <h1>7GET将棋</h1>
     <p class="sub">歩以外7枚 or 玉取り — ゲームの説明</p>
-    <nav class="nk-feat" aria-label="掲載サイト"><a class="nk-feat-a nk-feat-hh" href="https://game16.net/burage/rpg/rts/trick-house-battle/" target="_blank" rel="noopener">トリックハウスバトル – 無料ゲームnetで紹介中</a><a class="nk-feat-a nk-feat-stb" href="https://game-ac.com/free/shooting/yoko/space-trick-battle/" target="_blank" rel="noopener">スペーストリックバトル – アクションゲームの庵で紹介中</a></nav>
+    <nav class="nk-feat" aria-label="掲載サイト"><a class="nk-feat-a nk-feat-hh" href="https://game16.net/burage/rpg/rts/trick-house-battle/" target="_blank" rel="noopener"><span class="nk-feat-full">トリックハウスバトル – 無料ゲームnetで紹介中</span><span class="nk-feat-short">無料ゲームnetで紹介中</span></a><a class="nk-feat-a nk-feat-stb" href="https://game-ac.com/free/shooting/yoko/space-trick-battle/" target="_blank" rel="noopener"><span class="nk-feat-full">スペーストリックバトル – アクションゲームの庵で紹介中</span><span class="nk-feat-short">アクションゲームの庵で紹介中</span></a></nav>
   </header>
   <main>
     <article class="card">
