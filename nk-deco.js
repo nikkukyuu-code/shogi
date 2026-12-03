@@ -1075,7 +1075,8 @@
     if (s < CL.lie) { mode = 'lie'; ph = s; }
     else if (s < CL.lie + CL.wait) { mode = 'wait'; ph = s - CL.lie; }
     else if (s < CL.lie + CL.wait + CL.shake) { mode = 'shake'; ph = s - CL.lie - CL.wait; }
-    else if (s < CL.rec) { mode = 'stand'; ph = Math.min(1, (s - CL.lie - CL.wait - CL.shake) / CL.stand); }
+    else if (s < CL.lie + CL.wait + CL.shake + CL.tapAngry) { mode = 'angry'; ph = s - CL.lie - CL.wait - CL.shake; }
+    else if (s < CL.lie + CL.wait + CL.shake + CL.tapAngry + CL.stand) { mode = 'stand'; ph = Math.min(1, (s - CL.lie - CL.wait - CL.shake - CL.tapAngry) / CL.stand); }
     else {
       santaTapN = 0; tapReact = null; santaClock = 0;
       return santaState(tg, 0);
@@ -1143,7 +1144,7 @@
     if (!santaHitEl) return;
     var b = santaOn && santaCur && !RM ? santaBox() : null, m, l, t, r, bot;
     m = santaCur && santaCur.mode;
-    if (!b || m === 'slip' || m === 'lie' || m === 'wait' || m === 'shake' || m === 'stand') { santaHitEl.style.display = 'none'; return; }
+    if (!b || (tapReact && tapReact.kind === 'fall') || m === 'slip' || m === 'lie' || m === 'wait' || m === 'shake' || m === 'stand') { santaHitEl.style.display = 'none'; return; }
     l = b.left + 3; t = b.top + 6; r = b.right - 3; bot = b.bottom - 2;
     if (r - l < 10 || bot - t < 10) { santaHitEl.style.display = 'none'; return; }
     santaHitEl.style.display = '';
