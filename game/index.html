@@ -31,7 +31,7 @@
 <!--nk-autoupdate--><script>
 /* 自動更新: 新しい版が公開されたら、安全なとき（タイトル画面など・試合中でない）だけ自動で読み込み直す。記録(localStorage)には触れない。 */
 (function () {
-  var PAGE_LABEL = '2026-12-03 05:12:26';
+  var PAGE_LABEL = '2026-12-03 09:15:53';
   var URL = '/shogi/version.json', KEY = 'nkReloadFor:shogi', EVERY = 60;
   function safe() { try { return !!(document.querySelector('.start-overlay') && !document.querySelector('.net-overlay, .nick-overlay, .start-cinematic, .rank-overlay, .end-overlay, .promo-dialog') && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))); } catch (e) { return false; } }
   var busy = false;
@@ -2577,7 +2577,7 @@ header.top .status { min-width: 0; overflow: hidden; }
   } catch (e) {}
 })();
 </script>
-<script defer src="../nk-deco.js?v=20261203051226" data-show=".start-overlay,.rank-overlay" data-pets=".start-overlay" data-hat=".start-title|.rank-head h2" data-rank=".rank-overlay" data-anchor=".start-title"></script>
+<script defer src="../nk-deco.js?v=20261203091553" data-show=".start-overlay,.rank-overlay" data-pets=".start-overlay" data-hat=".start-title|.rank-head h2" data-rank=".rank-overlay" data-anchor=".start-title"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -5425,7 +5425,7 @@ return __sealFn;})();
       </div>
       <a class="start-transfer" id="btn-transfer" href="/transfer/?from=/shogi/game/">🔄 引き継ぎ<small>（機種変更・データ移行）</small></a>
       <a class="save-note dl-note" id="save-note" href="/transfer/?from=/shogi/game/"><b class="dl-h">⚠ 記録が消えることがあります：</b><span class="dl-li">・iPhoneのSafariで7日くらい遊ばなかったとき</span><span class="dl-li">・ブラウザの履歴やデータを消したとき</span><span class="dl-li">・プライベートモードで遊んだとき</span><span class="dl-p dl-home">📱 iPhoneは「ホーム画面に追加」して遊ぶと消えにくくなります</span><span class="dl-p">スマホを買い替える前に「引き継ぎ」ボタンで引き継ぎIDを発行してメモしてください（IDと数字だけで戻せます）。<span class="easy-link">かんたんな方法はこちら ›</span></span></a>
-      <p class="start-ver"><span id="visit-count"></span><span id="battle-count" hidden></span><span class="ver-pre" style="white-space:nowrap">バージョン <span id="app-version">2026-12-03 05:12:26</span></span></p>
+      <p class="start-ver"><span id="visit-count"></span><span id="battle-count" hidden></span><span class="ver-pre" style="white-space:nowrap">バージョン <span id="app-version">2026-12-03 09:15:53</span></span></p>
       <div class="start-foot">
         <button type="button" class="home-link start-home share-btn" data-share-btn data-share-title="7GET将棋" data-share-text="ブラウザゲーム「7GET将棋」 ほかのゲームもこちらから遊べます">共有</button>
         <label class="sound-toggle"><input type="checkbox" id="chk-sound" />\u97F3</label>
@@ -6084,8 +6084,8 @@ return __sealFn;})();
     }
   }
 
-    var SHOGI_VERSION_LABEL = "2026-12-03 05:12:26";
-  var SHOGI_BUILD_TIME = 1796242346653;
+    var SHOGI_VERSION_LABEL = "2026-12-03 09:15:53";
+  var SHOGI_BUILD_TIME = 1796256953626;
   (function paintShogiVersion() {
     var el = document.getElementById("app-version");
     if (el) el.textContent = SHOGI_VERSION_LABEL;

@@ -991,9 +991,10 @@
   /* ================= サンタ（12/1〜24は枠を登る、25〜26はいぬと猫にプレゼント） ================= */
   var santaCv = null, santaCtx = null, santaOn = false, santaPos = { x: 24, y: 0 }, giftT = 0, giftOnce = 0, gifts = [];
   var climbAnim = { y: null, mode: 'climb', t: 0, S: 0, top: 0, P: 0 }, santaClock = 0, santaCur = null;
+  var santaTapN = 0, tapReact = null, santaHitEl = null;
   /* Deterministic loop: climb from the date's start height to the TOP of the frame, wobble, slide down to the
      start height, catch his breath, climb again.  Nothing here is random. */
-  var CL = { vUp: 42, ramp: 0.7, wob: 1.7, lie: 1.8, wait: 0.6, shake: 1.6, stand: 0.7, stride: 26, arrive: 1.2, cheer: 6 };
+  var CL = { vUp: 42, ramp: 0.7, wob: 1.7, lie: 1.8, wait: 0.6, shake: 1.6, stand: 0.7, stride: 26, arrive: 1.2, cheer: 6, tapWob: 0.95, tapAngry: 1.5, tapFallWob: 0.85 };
   CL.rec = CL.lie + CL.wait + CL.shake + CL.stand;   /* after the fall: lies dazed → waits a beat → shakes his head → stands up → climbs again */
   function santaState(tg, clock) {
     var R = Math.max(40, tg.S - tg.y1), tUp = R / CL.vUp + CL.ramp / 2;
@@ -1022,11 +1023,149 @@
     }
     return { y: Math.min(tg.S, Math.max(tg.y1, y)), mode: mode, ph: ph, P: P, c: c };
   }
+  function clockAtY(tg, y) {
+    var R = Math.max(40, tg.S - tg.y1), d = Math.max(0, Math.min(R, tg.S - y)), half = CL.vUp * CL.ramp / 2;
+    if (d <= 0) return 0;
+    if (d < half) return Math.sqrt(d * 2 * CL.ramp / CL.vUp);
+    return d / CL.vUp + CL.ramp / 2;
+  }
+  function startSantaTap() {
+    if (!santaOn || !santaCur || RM) return false;
+    var m = santaCur.mode;
+    if (m === 'slip' || m === 'lie' || m === 'wait' || m === 'shake' || m === 'stand') return false;
+    if (tapReact && tapReact.kind === 'fall') return false;
+    if (tapReact && tapReact.kind === 'hold' && tapReact.t < 0.28) return false;
+    var y0 = santaCur.y, resume = (CELEB && (m === 'cheer' || m === 'arrive' || y0 <= (santaCur.y1 || 0) + 8)) ? 'cheer' : 'climb';
+    if (santaTapN === 0 && !(tapReact && tapReact.kind === 'hold')) tapReact = { kind: 'hold', t: 0, y0: y0, resume: resume };
+    else tapReact = { kind: 'fall', t: 0, y0: y0 };
+    return true;
+  }
+  function finishHold(tg, y0, resume) {
+    tapReact = null;
+    santaTapN = 1;
+    var R = Math.max(40, tg.S - tg.y1), tUp = R / CL.vUp + CL.ramp / 2;
+    if (resume === 'cheer' || (CELEB && y0 <= tg.y1 + 8)) santaClock = tUp + CL.arrive;
+    else santaClock = Math.min(tUp - 0.35, clockAtY(tg, y0));
+  }
+  function stepTap(tg, tr) {
+    var t = tr.t, y0 = tr.y0, y, mode, ph = 0.6, u, v, tS, tFall, s;
+    if (tr.kind === 'hold') {
+      if (t < CL.tapWob) {
+        u = t / CL.tapWob;
+        y = Math.min(tg.S, y0 + 12 * Math.sin(Math.PI * u) * 0.85);
+        return { y: y, mode: 'wobble', ph: u, P: 0 };
+      }
+      if (t < CL.tapWob + CL.tapAngry) return { y: y0, mode: 'angry', ph: t - CL.tapWob, P: 0 };
+      finishHold(tg, y0, tr.resume);
+      return santaState(tg, santaClock);
+    }
+    if (t < CL.tapFallWob) {
+      u = t / CL.tapFallWob;
+      y = y0 + 8 * Math.sin(Math.PI * u * 2) * (1 - u) * 0.5;
+      return { y: Math.min(tg.S, Math.max(tg.y1, y)), mode: 'wobble', ph: u, P: 0 };
+    }
+    tS = Math.max(0.7, Math.min(1.7, 0.5 + Math.max(20, tg.S - y0) / 800));
+    tFall = t - CL.tapFallWob;
+    if (tFall < tS) {
+      v = tFall / tS;
+      y = y0 + (tg.S - y0) * (v * v * (1.12 - 0.12 * v));
+      return { y: y, mode: 'slip', ph: v, P: 0 };
+    }
+    s = tFall - tS; y = tg.S;
+    if (s < CL.lie) { mode = 'lie'; ph = s; }
+    else if (s < CL.lie + CL.wait) { mode = 'wait'; ph = s - CL.lie; }
+    else if (s < CL.lie + CL.wait + CL.shake) { mode = 'shake'; ph = s - CL.lie - CL.wait; }
+    else if (s < CL.rec) { mode = 'stand'; ph = Math.min(1, (s - CL.lie - CL.wait - CL.shake) / CL.stand); }
+    else {
+      santaTapN = 0; tapReact = null; santaClock = 0;
+      return santaState(tg, 0);
+    }
+    return { y: y, mode: mode, ph: ph, P: 0 };
+  }
+  function drawAngerMark(c, x, y) {
+    var i, a, r;
+    c.save(); c.translate(x, y); c.rotate(-0.2);
+    c.fillStyle = '#e02424'; c.strokeStyle = '#8a0000'; c.lineWidth = 0.55;
+    c.beginPath();
+    for (i = 0; i < 8; i++) { a = i * 0.785398 - 1.5708; r = i % 2 === 0 ? 4.8 : 2.0; if (i === 0) c.moveTo(Math.cos(a) * r, Math.sin(a) * r); else c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  }
+  function drawAngrySanta(c, t, side, scl) {
+    c.save();
+    if (scl && scl !== 1) c.scale(scl, scl);
+    var wall = side < 0 ? 1 : -1, fistY = -29 + Math.sin(t * 14) * 5, sh = Math.sin(t * 18) * 1.15;
+    c.translate(sh, Math.sin(t * 12) * 0.6);
+    c.save(); c.translate(-11, -16); c.rotate(-0.3);
+    c.fillStyle = '#7a1826'; c.beginPath(); c.ellipse(0, 1, 8, 10, 0.15, 0, 6.2832); c.fill();
+    c.fillStyle = '#e8b82a'; c.fillRect(-2.4, -10, 5, 2.6); c.beginPath(); c.arc(0, -11.2, 1.9, 0, 6.2832); c.fill();
+    c.fillStyle = '#2ee36a'; c.beginPath(); c.arc(3.2, -1.2, 1.8, 0, 6.2832); c.fill();
+    c.restore();
+    c.strokeStyle = '#c01020'; c.lineWidth = 3.2; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-3, -10); c.lineTo(-5, 0); c.stroke();
+    c.beginPath(); c.moveTo(3, -10); c.lineTo(6, -2); c.stroke();
+    c.fillStyle = '#1b1b1b';
+    c.beginPath(); c.ellipse(-5, 1, 3.1, 1.6, -0.2, 0, 6.2832); c.fill();
+    c.beginPath(); c.ellipse(6, -1, 3.1, 1.6, 0.2, 0, 6.2832); c.fill();
+    c.fillStyle = '#d92b2b'; c.beginPath(); c.ellipse(0, -16, 9.0, 11, 0, 0, 6.2832); c.fill();
+    c.fillStyle = '#fff'; c.fillRect(-9, -9, 18, 2.4);
+    c.fillStyle = '#222'; c.fillRect(-9, -12.2, 18, 3.2);
+    c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(0, -10.6, 1.55, 0, 6.2832); c.fill();
+    c.strokeStyle = '#c01020'; c.lineWidth = 3.2;
+    c.beginPath(); c.moveTo(wall * 6, -20); c.lineTo(wall * 8, -42); c.stroke();
+    c.fillStyle = '#f3d2b1'; c.beginPath(); c.arc(wall * 8, -42, 2.2, 0, 6.2832); c.fill();
+    c.strokeStyle = '#c01020'; c.lineWidth = 3.3;
+    c.beginPath(); c.moveTo(-wall * 5, -20); c.lineTo(-wall * 9.5, fistY); c.stroke();
+    c.fillStyle = '#f3d2b1'; c.beginPath(); c.ellipse(-wall * 9.5, fistY, 3.0, 2.5, 0, 0, 6.2832); c.fill();
+    c.fillStyle = '#f3d2b1'; c.beginPath(); c.arc(0, -29, 6.3, 0, 6.2832); c.fill();
+    c.fillStyle = '#f05a5a';
+    c.beginPath(); c.ellipse(-4.3, -27.1, 2.25, 1.55, 0, 0, 6.2832); c.fill();
+    c.beginPath(); c.ellipse(4.3, -27.1, 2.25, 1.55, 0, 0, 6.2832); c.fill();
+    c.fillStyle = '#fff';
+    c.beginPath(); c.moveTo(-5.3, -27); c.quadraticCurveTo(0, -16.5, 5.3, -27); c.quadraticCurveTo(0, -22, -5.3, -27); c.fill();
+    c.beginPath(); c.ellipse(0, -25.2, 5.1, 3.1, 0, 0, 6.2832); c.fill();
+    c.strokeStyle = '#3a2a22'; c.lineWidth = 1.35; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-3.6, -32.6); c.lineTo(-1.15, -31.15); c.stroke();
+    c.beginPath(); c.moveTo(3.6, -32.6); c.lineTo(1.15, -31.15); c.stroke();
+    c.fillStyle = '#222';
+    c.beginPath(); c.ellipse(-2.0, -30.0, 1.15, 0.65, 0.28, 0, 6.2832); c.fill();
+    c.beginPath(); c.ellipse(2.0, -30.0, 1.15, 0.65, -0.28, 0, 6.2832); c.fill();
+    c.strokeStyle = '#6a2030'; c.lineWidth = 1.25;
+    c.beginPath(); c.moveTo(-1.7, -26.15); c.quadraticCurveTo(0, -24.7, 1.7, -26.15); c.stroke();
+    drawAngerMark(c, -wall * 10.5, -45 + Math.sin(t * 10) * 0.5);
+    c.fillStyle = '#d92b2b';
+    c.beginPath(); c.moveTo(-6.4, -33); c.quadraticCurveTo(-2, -46, 8, -42); c.quadraticCurveTo(4, -36, 5.4, -33); c.closePath(); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, -33, 7.0, 2.2, 0, 0, 6.2832); c.fill();
+    c.beginPath(); c.arc(8.4, -42, 2.4, 0, 6.2832); c.fill();
+    c.restore();
+  }
+  function syncSantaHit() {
+    if (!santaHitEl) return;
+    var b = santaOn && santaCur && !RM ? santaBox() : null, m, l, t, r, bot;
+    m = santaCur && santaCur.mode;
+    if (!b || m === 'slip' || m === 'lie' || m === 'wait' || m === 'shake' || m === 'stand') { santaHitEl.style.display = 'none'; return; }
+    l = b.left + 3; t = b.top + 6; r = b.right - 3; bot = b.bottom - 2;
+    if (r - l < 10 || bot - t < 10) { santaHitEl.style.display = 'none'; return; }
+    santaHitEl.style.display = '';
+    santaHitEl.style.left = l + 'px'; santaHitEl.style.top = t + 'px';
+    santaHitEl.style.width = (r - l) + 'px'; santaHitEl.style.height = (bot - t) + 'px';
+  }
+  function onSantaPointer(e) {
+    e.preventDefault(); e.stopPropagation();
+    startSantaTap();
+  }
 
   function initSanta() {
     if (santaCv || !XM || !DAY) return;
     santaCv = el('canvas', 'xm-santa'); fixedStyle(santaCv, 9999); santaCv.style.display = 'none';
     document.body.appendChild(santaCv); santaCtx = santaCv.getContext('2d'); sizeSanta();
+    santaHitEl = el('div', 'xm-santa xm-santa-hit');
+    fixedStyle(santaHitEl, 10000);
+    santaHitEl.style.pointerEvents = 'auto';
+    santaHitEl.style.width = '0'; santaHitEl.style.height = '0';
+    santaHitEl.style.display = 'none';
+    document.body.appendChild(santaHitEl);
+    santaHitEl.addEventListener('pointerdown', onSantaPointer);
   }
   function sizeSanta() {
     if (!santaCv) return;
@@ -1303,6 +1442,7 @@
   }
   function drawSantaFig(c, climb, t, side, mood, phIn, scl) {
     c.save();
+    if (climb && mood === 'angry') { drawAngrySanta(c, t, side, scl); c.restore(); return; }
     if (climb) {
       // local +x is toward the wall; flip when hanging on the right edge
       if (side >= 0) c.scale(-1, 1);
@@ -1665,8 +1805,11 @@
     var c = santaCtx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, H);
     var tg = climbTarget();
     if (tg.none) { santaCur = null; climbAnim.P = 0; santaPos.y = -999; return; }
-    if (!RM && !window.__nkDecoHold) santaClock += dt || 0;
-    var st = santaState(tg, RM ? 0 : santaClock);
+    if (!RM && !window.__nkDecoHold) {
+      santaClock += dt || 0;
+      if (tapReact) tapReact.t += dt || 0;
+    }
+    var st = (tapReact && !RM) ? stepTap(tg, tapReact) : santaState(tg, RM ? 0 : santaClock);
     var y = RM ? (CELEB ? tg.y1 : tg.S) : st.y;
     var at = pathAt(tg, y);
     santaPos.x = at.x; santaPos.y = y;
@@ -1675,8 +1818,9 @@
     drawRope(c, tg);
     if ((st.mode === 'cheer' || st.mode === 'arrive') && !RM) drawCheerFX(c, at.x, y, santaClock);
     c.save(); c.translate(at.x, y);
-    drawSantaFig(c, true, santaClock, tg.side, santaCur.mode, st.ph, at.sc * ((santaCur.mode === 'lie' || santaCur.mode === 'wait') ? lieFit(santaCur) : 1));
+    drawSantaFig(c, true, (tapReact && !RM) ? tapReact.t : santaClock, tg.side, santaCur.mode, st.ph, at.sc * ((santaCur.mode === 'lie' || santaCur.mode === 'wait') ? lieFit(santaCur) : 1));
     c.restore();
+    syncSantaHit();
   }
   function drawCheerFX(c, x, y, t) {
     var i, a, cols = ['#ffe36a', '#fff', '#ff8ad8', '#7ae0ff'];
@@ -1728,6 +1872,7 @@
   function santaBox() {
     if (!santaCur) return null;
     var q = santaCur, sc = q.sc, back = 27 * sc + 2, front = 13 * sc + 2;
+    if (q.mode === 'angry') { var aw = 13 * sc + 2; return { left: q.x - aw, right: q.x + aw, top: q.y - 52 * sc - 2, bottom: q.y + 6 * sc + 2 }; }
     if (q.mode === 'lie' || q.mode === 'wait') { sc = sc * lieFit(q); back = 42 * sc + 2; var l0 = q.side < 0 ? q.x - back : q.x - front, r0 = q.side < 0 ? q.x + front : q.x + back; return { left: l0, right: r0, top: q.y - 24 * sc - 2, bottom: q.y + 8 * sc + 2 }; }
     var l = q.side < 0 ? q.x - back : q.x - front, r = q.side < 0 ? q.x + front : q.x + back;
     return { left: l, right: r, top: q.y - 50 * sc - 2, bottom: q.y + 4 * sc + 2 };
@@ -1767,10 +1912,12 @@
       santaOn = !!title && !!DAY;
       if (santaCv) {
         santaCv.style.display = santaOn ? '' : 'none';
+        if (!santaOn && santaHitEl) santaHitEl.style.display = 'none';
       }
     } else {
       santaOn = false;
       if (santaCv) santaCv.style.display = 'none';
+      if (santaHitEl) santaHitEl.style.display = 'none';
     }
     if (petCv) {
       if (wantPets !== petOn) { petOn = wantPets; if (!wantPets) petCv.style.display = 'none'; }
@@ -1780,6 +1927,23 @@
     if (RM && snowOn) drawSnow(0);
     if (RM && santaOn) drawSantaLayer(0);
   }
+  window.__nkDeco.tapSanta = function () {
+    window.__nkDecoHold = true;
+    var ok = startSantaTap();
+    drawSantaLayer(0);
+    return { ok: ok, cur: santaCur, tap: tapReact, n: santaTapN, box: santaBox() };
+  };
+  window.__nkDeco.santaTapAt = function (t) {
+    window.__nkDecoHold = true;
+    if (tapReact) tapReact.t = Math.max(0, t);
+    drawSantaLayer(0);
+    return { cur: santaCur, tap: tapReact, n: santaTapN, box: santaBox() };
+  };
+  var _santaAt = window.__nkDeco.santaAt;
+  window.__nkDeco.santaAt = function (clock) {
+    tapReact = null;
+    return _santaAt(clock);
+  };
   function start() {
     if (!document.body) return;
     if (XM) { initSnow(); initXmasDom(); initSanta(); }
