@@ -961,7 +961,8 @@
   var BTN = 'button,a,input,select,textarea,label,summary,[role=button],[onclick],.nk-lang-wrap,.nk-lang-list,.menu-btn,.btn,.uibtn,.mini,.hub-link';
   function onTap(e) {
     if (!petOn || RM || !pets || e.isTrusted === false) return;
-    if (CELEB && SC && SC.ph !== 'idle' && !SC.done) return;   /* the present scene is not interrupted by pet taps */
+    var busy = CELEB && SC && SC.ph !== 'idle' && !SC.done;   /* the present scene is not interrupted by pet taps */
+    if (busy && !window.__nkSantaHook) return;
     var x = e.clientX, y = e.clientY - petTop;
     if (y < -10 || y > PH + 10) return;
     var hit = null, best = 1e9;
@@ -972,7 +973,8 @@
     if (!hit) return;
     var u = document.elementFromPoint(e.clientX, e.clientY);
     if (u && u.closest && u.closest(BTN)) return;
-    react(hit);
+    if (!busy) react(hit);
+    hookFire('pet', { k: hit.k, x: hit.x + (hit.shx || 0), y: petTop + GY, top: petTop, sc: petScale(hit), day: DAY, celeb: CELEB });
   }
 
   /* ================= 主ループ ================= */
@@ -992,6 +994,9 @@
   var santaCv = null, santaCtx = null, santaOn = false, santaPos = { x: 24, y: 0 };
   var climbAnim = { y: null, mode: 'climb', t: 0, S: 0, top: 0, P: 0 }, santaClock = 0, santaCur = null;
   var santaTapN = 0, tapReact = null, santaHitEl = null;
+  /* Optional hooks for games that opt in (nk-santa-pt.js sets window.__nkSantaHook). Without it nothing changes. */
+  var santaPose = null;
+  function hookFire(name, a) { var H = window.__nkSantaHook; if (!H || typeof H[name] !== 'function') return; try { return H[name](a); } catch (e) {} }
   /* Deterministic loop: climb from the date's start height to the TOP of the frame, wobble, slide down to the
      start height, catch his breath, climb again.  Nothing here is random. */
   var CL = { vUp: 42, ramp: 0.7, wob: 1.7, lie: 1.8, wait: 0.6, shake: 1.6, stand: 0.7, stride: 26, arrive: 1.2, cheer: 6, tapWob: 0.95, tapAngry: 1.5, tapFallWob: 0.85 };
@@ -1035,6 +1040,8 @@
     if (m === 'slip' || m === 'lie' || m === 'wait' || m === 'shake' || m === 'stand') return false;
     if (tapReact && tapReact.kind === 'fall') return false;
     if (tapReact && tapReact.kind === 'hold' && tapReact.t < 0.28) return false;
+    if (!tapReact && hookFire('tap', { x: santaCur.x, y: santaCur.y, side: santaCur.side, sc: santaCur.sc, mode: m, day: DAY, celeb: CELEB, box: santaBox() }) === true) return true;
+    if (santaPose) return false;
     var y0 = santaCur.y, resume = (CELEB && (m === 'cheer' || m === 'arrive' || y0 <= (santaCur.y1 || 0) + 8)) ? 'cheer' : 'climb';
     if (santaTapN === 0 && !(tapReact && tapReact.kind === 'hold')) tapReact = { kind: 'hold', t: 0, y0: y0, resume: resume };
     else tapReact = { kind: 'fall', t: 0, y0: y0 };
@@ -1072,6 +1079,7 @@
       return { y: y, mode: 'slip', ph: v, P: 0 };
     }
     s = tFall - tS; y = tg.S;
+    if (!tr.landed) { tr.landed = 1; var lp = pathAt(tg, tg.S); hookFire('fall', { x: lp.x, y: tg.S, side: tg.side, sc: lp.sc, day: DAY }); }
     if (s < CL.lie) { mode = 'lie'; ph = s; }
     else if (s < CL.lie + CL.wait) { mode = 'wait'; ph = s - CL.lie; }
     else if (s < CL.lie + CL.wait + CL.shake) { mode = 'shake'; ph = s - CL.lie - CL.wait; }
@@ -1140,6 +1148,88 @@
     c.beginPath(); c.arc(8.4, -42, 2.4, 0, 6.2832); c.fill();
     c.restore();
   }
+  /* Facing-the-viewer poses used by games that opt in (ask / high / mid / low). One hand keeps hold of the rope. */
+  function drawPoseSanta(c, t, side, scl, kind) {
+    c.save();
+    if (scl && scl !== 1) c.scale(scl, scl);
+    var wall = side < 0 ? 1 : -1, hi = kind === 'high', lo = kind === 'low', mid = kind === 'mid';
+    var bounce = hi ? -Math.abs(Math.sin(t * 9)) * 3.2 : (mid ? -Math.abs(Math.sin(t * 5)) * 1.2 : 0);
+    c.translate(lo ? Math.sin(t * 3) * 0.5 : 0, bounce);
+    c.save(); c.translate(-wall * 11, -16); c.rotate(-wall * 0.3);
+    c.fillStyle = '#7a1826'; c.beginPath(); c.ellipse(0, 1, 8, 10, 0.15, 0, 6.2832); c.fill();
+    c.fillStyle = '#e8b82a'; c.fillRect(-2.4, -10, 5, 2.6); c.beginPath(); c.arc(0, -11.2, 1.9, 0, 6.2832); c.fill();
+    c.fillStyle = '#2ee36a'; c.beginPath(); c.arc(3.2, -1.2, 1.8, 0, 6.2832); c.fill();
+    c.restore();
+    c.strokeStyle = '#c01020'; c.lineWidth = 3.2; c.lineCap = 'round';
+    var kick = hi ? Math.sin(t * 9) * 2.5 : 0;
+    c.beginPath(); c.moveTo(-3, -10); c.lineTo(-5 - kick, 0); c.stroke();
+    c.beginPath(); c.moveTo(3, -10); c.lineTo(5 + kick, 0); c.stroke();
+    c.fillStyle = '#1b1b1b';
+    c.beginPath(); c.ellipse(-5 - kick, 1, 3.1, 1.6, -0.2, 0, 6.2832); c.fill();
+    c.beginPath(); c.ellipse(5 + kick, 1, 3.1, 1.6, 0.2, 0, 6.2832); c.fill();
+    c.fillStyle = '#d92b2b'; c.beginPath(); c.ellipse(0, -16, 9.0, 11, 0, 0, 6.2832); c.fill();
+    c.fillStyle = '#fff'; c.fillRect(-9, -9, 18, 2.4);
+    c.fillStyle = '#222'; c.fillRect(-9, -12.2, 18, 3.2);
+    c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(0, -10.6, 1.55, 0, 6.2832); c.fill();
+    /* rope hand */
+    c.strokeStyle = '#c01020'; c.lineWidth = 3.2;
+    c.beginPath(); c.moveTo(wall * 6, -20); c.lineTo(wall * 8, -42); c.stroke();
+    c.fillStyle = '#f3d2b1'; c.beginPath(); c.arc(wall * 8, -42, 2.2, 0, 6.2832); c.fill();
+    /* free hand: gesture */
+    var hx, hy, f = -wall;
+    if (hi) { hx = f * (11 + Math.sin(t * 12) * 2.5); hy = -46 + Math.cos(t * 12) * 2; }
+    else if (mid) { hx = f * 12; hy = -30 + Math.sin(t * 6) * 0.8; }
+    else if (lo) { hx = f * 6.5; hy = -37 + Math.sin(t * 10) * 0.9; }
+    else { hx = f * 13; hy = -23 + Math.sin(t * 3) * 0.8; }
+    c.strokeStyle = '#c01020'; c.lineWidth = 3.3;
+    c.beginPath(); c.moveTo(f * 5, -20); c.quadraticCurveTo(f * (lo ? 11 : 10), (hy - 20) / 2 - (lo ? 6 : 0), hx, hy); c.stroke();
+    c.fillStyle = '#f3d2b1';
+    if (mid) {
+      c.beginPath(); c.ellipse(hx, hy, 2.9, 2.6, 0, 0, 6.2832); c.fill();
+      c.strokeStyle = '#f3d2b1'; c.lineWidth = 2.1; c.beginPath(); c.moveTo(hx, hy - 1.5); c.lineTo(hx, hy - 6); c.stroke();
+      c.strokeStyle = '#b98b6a'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(hx - 2.6, hy); c.lineTo(hx + 2.6, hy); c.stroke();
+    } else if (kind === 'ask') {
+      c.beginPath(); c.ellipse(hx, hy, 3.2, 2.4, 0, 0, 6.2832); c.fill();
+    } else { c.beginPath(); c.arc(hx, hy, 2.6, 0, 6.2832); c.fill(); }
+    /* face */
+    c.fillStyle = '#f3d2b1'; c.beginPath(); c.arc(0, -29, 6.3, 0, 6.2832); c.fill();
+    c.fillStyle = lo ? 'rgba(240,90,90,.35)' : '#f58a8a';
+    c.beginPath(); c.ellipse(-4.3, -27.1, 2.0, 1.3, 0, 0, 6.2832); c.fill();
+    c.beginPath(); c.ellipse(4.3, -27.1, 2.0, 1.3, 0, 0, 6.2832); c.fill();
+    c.fillStyle = '#fff';
+    c.beginPath(); c.moveTo(-5.3, -27); c.quadraticCurveTo(0, -16.5, 5.3, -27); c.quadraticCurveTo(0, -22, -5.3, -27); c.fill();
+    c.beginPath(); c.ellipse(0, -25.2, 5.1, 3.1, 0, 0, 6.2832); c.fill();
+    c.strokeStyle = '#3a2a22'; c.lineWidth = 1.2; c.lineCap = 'round';
+    if (hi) {
+      c.beginPath(); c.arc(-2.1, -29.6, 1.3, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+      c.beginPath(); c.arc(2.1, -29.6, 1.3, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+    } else if (lo) {
+      c.beginPath(); c.moveTo(-3.2, -30.2); c.lineTo(-1.0, -29.8); c.stroke();
+      c.beginPath(); c.moveTo(3.2, -30.2); c.lineTo(1.0, -29.8); c.stroke();
+      c.beginPath(); c.moveTo(-3.4, -32.4); c.lineTo(-1.2, -33.2); c.stroke();
+      c.beginPath(); c.moveTo(3.4, -32.4); c.lineTo(1.2, -33.2); c.stroke();
+    } else {
+      c.fillStyle = '#222';
+      c.beginPath(); c.ellipse(-2.0, -30.0, 0.95, 1.15, 0, 0, 6.2832); c.fill();
+      c.beginPath(); c.ellipse(2.0, -30.0, 0.95, 1.15, 0, 0, 6.2832); c.fill();
+    }
+    c.strokeStyle = '#6a2030'; c.lineWidth = 1.2;
+    if (hi) { c.fillStyle = '#8a2030'; c.beginPath(); c.ellipse(0, -25.4, 2.2, 1.6, 0, 0, Math.PI); c.fill(); }
+    else if (lo) { c.beginPath(); c.moveTo(-1.8, -25.4); c.quadraticCurveTo(-0.9, -26.2, 0, -25.4); c.quadraticCurveTo(0.9, -24.6, 1.8, -25.4); c.stroke(); }
+    else { c.beginPath(); c.moveTo(-1.8, -26.0); c.quadraticCurveTo(0, -24.2, 1.8, -26.0); c.stroke(); }
+    if (lo) {   /* sweat drop */
+      var dy = (t * 6) % 6;
+      c.fillStyle = '#7ec8ff'; c.beginPath(); c.moveTo(f * -7.5, -35 + dy); c.quadraticCurveTo(f * -9.6, -31.5 + dy, f * -7.5, -30.6 + dy); c.quadraticCurveTo(f * -5.4, -31.5 + dy, f * -7.5, -35 + dy); c.fill();
+    }
+    c.fillStyle = '#d92b2b';
+    c.beginPath(); c.moveTo(-6.4, -33); c.quadraticCurveTo(-2, -46, 8, -42); c.quadraticCurveTo(4, -36, 5.4, -33); c.closePath(); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, -33, 7.0, 2.2, 0, 0, 6.2832); c.fill();
+    c.beginPath(); c.arc(8.4, -42, 2.4, 0, 6.2832); c.fill();
+    c.restore();
+  }
+  window.__nkDeco.santaPose = function (kind, secs) { santaPose = kind ? { kind: kind, t: 0, d: secs || 0 } : null; if (santaOn) drawSantaLayer(0); return !!santaPose; };
+  window.__nkDeco.santaPoseNow = function () { return santaPose; };
+  window.__nkDeco.santaOn = function () { return santaOn; };
   function syncSantaHit() {
     if (!santaHitEl) return;
     var b = santaOn && santaCur && !RM ? santaBox() : null, m, l, t, r, bot;
@@ -1832,7 +1922,7 @@
     if (!SC) SC = sceneNew();
     if (SC.ph === 'idle' && !run) return false;
     if (!run) {
-      if (m === 'wobble' || m === 'angry') dt = 0;   /* tapped: hold the scene as it is until Santa recovers */
+      if (m === 'wobble' || m === 'angry' || m === 'pose') dt = 0;   /* tapped: hold the scene as it is until Santa recovers */
       else { SC = sceneNew(); return false; }
     }
     var C = SC, d = pets.dog, c = pets.cat, L = lane(), sx = santaPos.x || 0, left = sx < L.mid;
@@ -2027,7 +2117,11 @@
     var c = santaCtx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, H);
     var tg = climbTarget();
     if (tg.none) { santaCur = null; climbAnim.P = 0; santaPos.y = -999; return; }
-    if (!RM && !window.__nkDecoHold) {
+    if (santaPose && !RM) {
+      if (!window.__nkDecoHold) santaPose.t += dt || 0;
+      if (santaPose.d > 0 && santaPose.t >= santaPose.d) santaPose = null;
+    }
+    if (!RM && !window.__nkDecoHold && !santaPose) {
       santaClock += dt || 0;
       if (tapReact) tapReact.t += dt || 0;
     }
@@ -2037,7 +2131,13 @@
     santaPos.x = at.x; santaPos.y = y;
     santaCur = { x: at.x, y: y, side: tg.side, sc: at.sc, mode: RM ? (CELEB ? 'cheer' : 'climb') : ((st.mode === 'cheer' && SC && SC.give && petOn) ? 'give' : st.mode), S: tg.S, y1: tg.y1, y0: tg.y0, f: tg.f, rope: at.rope, path: tg.path, gutter: tg.gutter };
     climbAnim.y = y; climbAnim.mode = santaCur.mode; climbAnim.S = tg.S; climbAnim.top = tg.y1; climbAnim.P = st.P;
+    if (santaPose && !RM) santaCur.mode = 'pose';
     drawRope(c, tg);
+    if (santaCur.mode === 'pose') {
+      if (santaPose.kind === 'high') { drawCheerFX(c, at.x, y, santaPose.t * 2); drawCheerFX(c, at.x, y - 8, santaPose.t * 2 + 1.7); }
+      c.save(); c.translate(at.x, y); drawPoseSanta(c, santaPose.t, tg.side, at.sc, santaPose.kind); c.restore();
+      syncSantaHit(); return;
+    }
     if ((st.mode === 'cheer' || st.mode === 'arrive') && !RM) drawCheerFX(c, at.x, y, santaClock);
     c.save(); c.translate(at.x, y);
     drawSantaFig(c, true, (tapReact && !RM) ? tapReact.t : santaClock, tg.side, santaCur.mode, st.ph, at.sc * ((santaCur.mode === 'lie' || santaCur.mode === 'wait') ? lieFit(santaCur) : 1));
@@ -2095,7 +2195,7 @@
   function santaBox() {
     if (!santaCur) return null;
     var q = santaCur, sc = q.sc, back = 27 * sc + 2, front = 13 * sc + 2;
-    if (q.mode === 'angry') { var aw = 13 * sc + 2; return { left: q.x - aw, right: q.x + aw, top: q.y - 52 * sc - 2, bottom: q.y + 6 * sc + 2 }; }
+    if (q.mode === 'angry' || q.mode === 'pose') { var aw = 13 * sc + 2; return { left: q.x - aw, right: q.x + aw, top: q.y - 52 * sc - 2, bottom: q.y + 6 * sc + 2 }; }
     if (q.mode === 'lie' || q.mode === 'wait') { sc = sc * lieFit(q); back = 42 * sc + 2; var l0 = q.side < 0 ? q.x - back : q.x - front, r0 = q.side < 0 ? q.x + front : q.x + back; return { left: l0, right: r0, top: q.y - 24 * sc - 2, bottom: q.y + 8 * sc + 2 }; }
     var l = q.side < 0 ? q.x - back : q.x - front, r = q.side < 0 ? q.x + front : q.x + back;
     return { left: l, right: r, top: q.y - 50 * sc - 2, bottom: q.y + 4 * sc + 2 };
