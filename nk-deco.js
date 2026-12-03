@@ -1,7 +1,7 @@
 /* nk-deco.js — タイトル画面などの飾り（2026-12）
    ・ねこといぬ（通年）：タイトル画面だけで小さく遊ぶ。対戦・プレイ中は出さない。pointer-events:none
    ・クリスマス（12/1〜12/26 JST のみ自動ON）：雪・ガーランド・サンタ帽・タイトルの飾り・ランキングの飾り。メリークリスマスの帯だけ 12/24〜12/26
-   ・サンタがメニューの枠を1日ずつ登り、25〜26日にいぬと猫へプレゼント（?xmasday=1..26 で確認）
+   ・サンタがメニューの枠を登り、24〜26日はてっぺんで猫といぬへプレゼント（よろこぶ5＋おこる15。?xmasday=24 で確認）
    設定は <script data-*>：data-hide=対戦中を示すセレクタ / data-show=この画面が見えている時だけ季節の飾りを出す /
    data-hat=サンタ帽を載せる見出し / data-pets=ねこといぬを出す画面 / data-anchor=ねこといぬを歩かせる基準 / data-rank=ランキング画面
    ?xmas=1 / ?xmas=0 で強制ON/OFF（確認用）。localStorage は使わない。 */
@@ -69,7 +69,7 @@
     if (md[0] === 12 && md[1] >= 1 && md[1] <= 26) return md[1];
     return 0;
   }
-  var XM = inSeason(), GREET_ON = inGreet(), DAY = xmasDay(), GIFT = XM && DAY >= 25, CELEB = XM && DAY >= 24;  /* 24–26: climb to the pets and celebrate, no fall */
+  var XM = inSeason(), GREET_ON = inGreet(), DAY = xmasDay(), GIFT = XM && DAY >= 24, CELEB = XM && DAY >= 24;  /* 24–26: climb to the pets and celebrate, no fall */
 
   var GREET = { ja: 'メリークリスマス！', en: 'Merry Christmas!', 'zh-Hans': '圣诞快乐！', 'zh-Hant': '聖誕快樂！', ko: '메리 크리스마스!', es: '¡Feliz Navidad!', pt: 'Feliz Natal!', fr: 'Joyeux Noël !', de: 'Frohe Weihnachten!', it: 'Buon Natale!', ru: 'С Рождеством!', id: 'Selamat Natal!', th: 'สุขสันต์วันคริสต์มาส!', vi: 'Giáng sinh vui vẻ!', tr: 'Mutlu Noeller!', ar: 'عيد ميلاد مجيد!', hi: 'क्रिसमस की शुभकामनाएँ!', pl: 'Wesołych Świąt!' };
   function lang() {
@@ -734,8 +734,7 @@
     if (CELEB && petOn) {
       if (d.act) stepPetAct(d, c, dt);
       if (c.act) stepPetAct(c, d, dt);
-      if (!d.act && !c.act) stepCheerPets(dt);
-      if (GIFT) stepGift(dt);
+      if (!stepScene(dt) && !d.act && !c.act) stepCheerPets(dt);
       jCap(d); jCap(c);
       d.blink -= dt; c.blink -= dt;
       if (d.blink < -2) d.blink = 0.14; if (c.blink < -2.2) c.blink = 0.14;
@@ -948,7 +947,7 @@
     // behind を先に描く（他方の後ろに隠れる）
     if (pets.dog.behind) order = [pets.dog, pets.cat]; else if (pets.cat.behind) order = [pets.cat, pets.dog];
     /* Santa stays on the frame (even on 24–25); only the gifts are drawn here */
-    drawPet(c, order[0]); drawPet(c, order[1]); drawGifts(c); drawParts(c);
+    drawSceneBack(c); drawPet(c, order[0]); drawPet(c, order[1]); drawGifts(c); drawParts(c);
   }
   function petGround() {
     var a = DS.anchor || DS.hat || '', t = a ? visList(a.split('|').join(','), 1)[0] : null, g = 92;
@@ -962,6 +961,7 @@
   var BTN = 'button,a,input,select,textarea,label,summary,[role=button],[onclick],.nk-lang-wrap,.nk-lang-list,.menu-btn,.btn,.uibtn,.mini,.hub-link';
   function onTap(e) {
     if (!petOn || RM || !pets || e.isTrusted === false) return;
+    if (CELEB && SC && SC.ph !== 'idle' && !SC.done) return;   /* the present scene is not interrupted by pet taps */
     var x = e.clientX, y = e.clientY - petTop;
     if (y < -10 || y > PH + 10) return;
     var hit = null, best = 1e9;
@@ -989,7 +989,7 @@
   function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
   var tickN = 0;
   /* ================= サンタ（12/1〜24は枠を登る、25〜26はいぬと猫にプレゼント） ================= */
-  var santaCv = null, santaCtx = null, santaOn = false, santaPos = { x: 24, y: 0 }, giftT = 0, giftOnce = 0, gifts = [];
+  var santaCv = null, santaCtx = null, santaOn = false, santaPos = { x: 24, y: 0 };
   var climbAnim = { y: null, mode: 'climb', t: 0, S: 0, top: 0, P: 0 }, santaClock = 0, santaCur = null;
   var santaTapN = 0, tapReact = null, santaHitEl = null;
   /* Deterministic loop: climb from the date's start height to the TOP of the frame, wobble, slide down to the
@@ -1000,7 +1000,7 @@
     var R = Math.max(40, tg.S - tg.y1), tUp = R / CL.vUp + CL.ramp / 2;
     var tS = Math.max(1.0, Math.min(1.7, 0.8 + R / 800));
     var P = CELEB ? (tUp + CL.arrive + CL.cheer) : (tUp + CL.wob + tS + CL.rec);
-    var c = clock % P, y, mode, ph = 0.6, d;
+    var c = (CELEB && petOn) ? clock : clock % P, y, mode, ph = 0.6, d;   /* 12/24–26 with the pets on screen: he stays up there for the whole present scene (it restarts when the menu re-shows) */
     if (c < tUp) {
       d = c < CL.ramp ? CL.vUp * c * c / (2 * CL.ramp) : CL.vUp * (c - CL.ramp / 2);
       d = Math.min(R, d); y = tg.S - d; mode = 'climb'; ph = d * 6.2832 / CL.stride;
@@ -1449,11 +1449,11 @@
       if (side >= 0) c.scale(-1, 1);
       if (scl && scl !== 1) c.scale(scl, scl);
       var wob = mood === 'wobble', slip = mood === 'slip' || wob, rec = mood === 'stand';
-      var cheer = mood === 'cheer' || mood === 'arrive';
+      var cheer = mood === 'cheer' || mood === 'arrive' || mood === 'give';
       var lie = mood === 'lie' || mood === 'wait', shk = mood === 'shake', lim = lie || shk;   /* lim: limp, dazed limbs */
       var ease2 = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
       var gr = mood === 'stand' ? 0.3 + 0.7 * ease2(phIn * 1.3) : 1;   /* arms reach up to grab the frame again */
-      var ph = RM ? 0.6 : ((rec || lim) ? 0.6 : (mood === 'climb' ? phIn : t * 17));
+      var ph = RM ? 0.6 : ((rec || lim) ? 0.6 : (mood === 'climb' ? phIn : (mood === 'give' ? t * 7 : t * 17)));
       var upA = Math.sin(ph), upB = Math.sin(ph + Math.PI);
       var bob = (RM || lim) ? 0 : (slip ? Math.sin(t * 22) * 1.8 : -Math.abs(Math.cos(ph)) * (rec ? 3.2 : 2.4));
       c.translate(-1, bob - 2);
@@ -1511,6 +1511,13 @@
         }
         if (cheer) {
           var wv = RM ? 0.3 : Math.sin((phIn || 0) * 4.5 + (isArm ? 0 : 1.2));
+          if (mood === 'give' && isArm && !far) {   /* hold the present out toward the pets, wind up and throw */
+            var gh = (SC && SC.hand) || [12, -24];
+            c.strokeStyle = '#c01020'; c.lineWidth = 3.3; c.lineCap = 'round';
+            c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo((sx + gh[0]) / 2, (sy + gh[1]) / 2 + 2, gh[0], gh[1]); c.stroke();
+            c.fillStyle = '#f3d2b1'; c.beginPath(); c.arc(gh[0], gh[1], 2.5, 0, 6.2832); c.fill();
+            return;
+          }
           if (isArm && !far) { hx = -12 + wv * 2; hy = -38 - wv * 10; }  /* wave toward the pets */
           else if (isArm) { hx = 7.2; hy = -44; }
           else if (!far) { hx = 6; hy = -4; }
@@ -1685,121 +1692,335 @@
     if (d.mv || d.leg) d.ph += dt * 6;
     if (c.mv || c.leg) c.ph += dt * 6;
   }
-  function stepGift(dt) {
-    giftT += dt;
-    var d = pets.dog, c = pets.cat, t = giftT, mid = W * 0.5;
-    var sx = santaPos.x, sy = Math.max(8, santaPos.y - petTop - 28);
-    var dGoal = d.x, cGoal = c.x, CC = ctlBoxes(), ci, cb;
-    for (ci = 0; ci < CC.length; ci++) {   /* keep the two pets clear of the buttons / language picker */
-      cb = CC[ci];
-      if (cb.bottom > petTop + GY - 40 && cb.top < petTop + GY + 4) {
-        if (cb.right < mid) dGoal = Math.max(dGoal, cb.right + 6 + 24);
-        else if (cb.left > mid) cGoal = Math.min(cGoal, cb.left - 6 - 24 * 0.7 * 1.15);
+  /* ================= サンタのプレゼント（12/24〜26）=================
+     てっぺんに着いたサンタが、ねこといぬへ順にプレゼントを渡す。それぞれ「よろこぶ5つ＋おこる15こ」から1つずつランダム（重ならない）。
+     渡す → 約3秒フリーズ（…）→ よろこぶ（ハート・ジャンプ）か おこる（💢・押し返す・そっぽ）。おこったら別のプレゼント、よろこぶまで続ける。
+     おもちゃはずっと遊び、食べものは食べる。対戦などから戻る（タイトルが出なおす）と、サンタが下から登ってまた最初から。文字は使わない。 */
+  var SC = null, GCOL = ['#e8453c', '#2f9e5b', '#3b82d9', '#e7a92b', '#a55bd6'];
+  var PRES = {
+    cat: { like: [['fish', 'food'], ['yarn', 'toy'], ['catnip', 'herb'], ['teaser', 'toy'], ['cushion', 'rest']],
+           bad: ['bath', 'vacuum', 'cucumber', 'spray', 'lemon', 'dryer', 'clipper', 'umbrella', 'chili', 'onion', 'firecracker', 'garlic', 'balloon', 'syringe', 'alarm'] },
+    dog: { like: [['bone', 'chew'], ['ball', 'toy'], ['frisbee', 'toy'], ['rope', 'toy'], ['sausage', 'food']],
+           bad: ['chocolate', 'grapes', 'shampoo', 'thunder', 'cone', 'pill', 'onion', 'firecracker', 'vacuum', 'dryer', 'clipper', 'syringe', 'alarm', 'lemon', 'chili'] }
+  };
+  var T_THINK = 3.0, T_HAPPY = 1.4, T_ANGRY = 2.5, T_OFFER = 0.8, T_REL = 0.3, T_FLY = 0.95;
+  function sceneNew() {
+    function an(k) { return { k: k, st: 'idle', t: 0, bag: null, it: null, n: 0, like: false, kind: '', key: '', home: 0, tdir: 1, ex: 8, joy: 0 }; }
+    return { ph: 'idle', pt: 0, i: 0, give: false, hand: [12, -24], fl: null, A: { cat: an('cat'), dog: an('dog') }, order: ['cat', 'dog'], done: false };
+  }
+  function sceneReset() {
+    SC = sceneNew(); santaClock = 0; tapReact = null; santaTapN = 0; santaCur = null; PARTS.length = 0;
+  }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function nextPresent(A) {
+    if (!A.bag) {
+      var L = PRES[A.k], b = [], i;
+      for (i = 0; i < L.like.length; i++) b.push({ key: L.like[i][0], kind: L.like[i][1], like: true });
+      for (i = 0; i < L.bad.length; i++) b.push({ key: L.bad[i], kind: 'bad', like: false });
+      A.bag = shuffle(b);
+      var f = window.__nkDecoSeq && window.__nkDecoSeq[A.k];
+      if (f && f.length) { var front = [], rest = A.bag.slice(); f.forEach(function (key) { for (var j = 0; j < rest.length; j++) if (rest[j].key === key) { front.push(rest.splice(j, 1)[0]); break; } }); A.bag = front.concat(rest); }
+    }
+    return A.bag.shift();   /* each animal's 20 come out in random order, so a liked one always shows up by the 16th at the latest */
+  }
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function handScreen() { var q = santaCur, sg = q.side < 0 ? 1 : -1; return { x: q.x + sg * (SC.hand[0] - 1) * q.sc, y: q.y + (SC.hand[1] - 2) * q.sc }; }
+  function itemReach(k) { return k === 'cat' ? 23 : 30; }
+  function startOffer() {
+    var A = SC.A[SC.order[SC.i]], p = nextPresent(A);
+    A.key = p.key; A.kind = p.kind; A.like = p.like; A.n++;
+    A.it = { key: p.key, x: 0, y: 0, r: 0, s: 1, a: 1, vis: false, box: true, col: GCOL[Math.floor(Math.random() * GCOL.length)], eat: 0, age: 0, ang: 0 };
+    A.st = 'wait'; A.t = 0;
+    SC.ph = 'offer'; SC.pt = 0; SC.give = true;
+  }
+  function joyPuff(P, A, dt, per) {
+    A.joy += dt;
+    if (A.joy >= per) { A.joy -= per; var sc = petScale(P); emit(Math.random() < 0.7 ? 'heart' : 'star', P.x + P.dir * 8 * sc + (Math.random() - 0.5) * 14, GY - 38 * sc - (P.j || 0), { vx: (Math.random() - 0.5) * 16, vy: -20, size: 4 + Math.random() * 2, life: 1.1 }); }
+  }
+  function turnAnim(P, u, from, to) {
+    P.dir = u < 0.5 ? from : to; P.sx = Math.max(0.12, Math.abs(Math.cos(Math.PI * u)));
+  }
+  function moveToX(P, tx, dt) { var d = tx - P.x; P.x += clampN(d, -150 * dt, 150 * dt); }
+  function playStep(P, A, dt) {
+    var t = A.t, it = A.it, td = A.tdir, H = A.home, E = A.ex, X = H + td * itemReach(A.k), gy = GY - 7, w, u, off = 0;
+    P.dir = td; P.wagK = 3; P.open = 1;
+    switch (A.key) {
+      case 'fish': case 'sausage':
+        if (t < 6) { it.x = X; it.y = gy; it.eat = t / 6; P.tilt = 0.32 + 0.1 * Math.sin(t * 10); P.open = Math.sin(t * 10) > 0 ? 1 : 0; joyPuff(P, A, dt, 0.9); }
+        else { it.vis = false; P.eyes = 1; P.paw1 = 0.5 + 0.5 * Math.sin(t * 7); P.rot = -0.1; joyPuff(P, A, dt, 0.8); }
+        break;
+      case 'bone':
+        it.x = X + Math.sin(t * 9) * 1.2; it.y = gy - 1 - Math.abs(Math.sin(t * 5)) * 1.5; P.tilt = 0.3 + 0.1 * Math.sin(t * 9); P.open = Math.sin(t * 9) > 0 ? 1 : 0; joyPuff(P, A, dt, 0.9);
+        break;
+      case 'ball':
+        w = t * 3.2; it.x = H + td * 20 + 14 * Math.sin(w); it.y = gy - Math.abs(Math.sin(w * 2)) * 10; it.r = it.x / 5;
+        off = (it.x - (H + td * 20)) * 0.5; P.dir = Math.cos(w) >= 0 ? 1 : -1; P.j = 4 * Math.abs(Math.sin(w * 2)); P.mv = true; joyPuff(P, A, dt, 1.0);
+        break;
+      case 'frisbee':
+        w = t * 2.2; it.x = H + td * 14 + 16 * Math.sin(w); it.y = GY - 31 - 9 * Math.cos(w * 2); it.r = 0.25 * Math.sin(w * 3);
+        off = (it.x - (H + td * 14)) * 0.5; P.dir = Math.cos(w) >= 0 ? 1 : -1; P.j = 11 * Math.abs(Math.sin(w)); P.mv = P.j < 3; joyPuff(P, A, dt, 1.0);
+        break;
+      case 'rope':
+        w = t * 13; off = -td * 3 + Math.sin(t * 3.4) * 3.5; P.tilt = Math.sin(w) * 0.16; P.rot = Math.sin(w * 0.5) * 0.05; P.wagK = 4;
+        it.x = P.x + td * 33; it.y = GY - 14 + Math.sin(w) * 1.6; it.r = Math.sin(w) * 0.22; joyPuff(P, A, dt, 1.1);
+        break;
+      case 'yarn':
+        w = t * 3; it.x = H + td * 20 + 12 * Math.sin(w); it.y = gy - Math.abs(Math.sin(w * 1.5)) * 4; it.r = it.x / 4;
+        off = (it.x - (H + td * 20)) * 0.45; P.dir = Math.cos(w) >= 0 ? 1 : -1; P.paw1 = 0.5 + 0.5 * Math.sin(w * 3); P.j = 5 * Math.abs(Math.sin(w * 1.5)); joyPuff(P, A, dt, 1.0);
+        break;
+      case 'teaser':
+        it.x = X; it.y = gy; it.ang = Math.sin(t * 6.5) * 0.55; P.paw1 = Math.max(0, Math.sin(t * 6.5 + 1.2)); P.j = hop((t * 1.9) % 1, 10); P.wagK = 4; joyPuff(P, A, dt, 1.0);
+        break;
+      case 'catnip':
+        it.x = X; it.y = gy; P.rot = Math.sin(t * 2.4) * 0.95; P.rpy = -8; P.eyes = 1; off = Math.sin(t * 1.2) * 3; P.open = 0; joyPuff(P, A, dt, 0.6);
+        break;
+      case 'cushion':
+        u = Math.min(1, t / 0.5); u = u * u * (3 - 2 * u); it.x = X + (H - X) * u; it.y = GY - 4;
+        if (u >= 1) { sitPose(P); P.j = 4; P.eyes = 1; P.paw1 = Math.sin(t * 5) > 0 ? 0.7 : 0; P.wagK = 0.8; P.open = 0; if (Math.floor(t * 0.9) !== Math.floor((t - dt) * 0.9)) emit('z', P.x + 6, GY - 34, { vx: 4, vy: -12, size: 7, life: 1.6 }); }
+        joyPuff(P, A, dt, 1.0);
+        break;
+    }
+    return off;
+  }
+  /* how far a refused present may be kicked back toward Santa without sliding over a button */
+  function kickDist(A) {
+    var x0 = A.home + A.tdir * itemReach(A.k), CB = ctlBoxes(), i, b, room = 44, top = petTop + GY - 7 - 9 - 12, bot = petTop + GY + 4;
+    for (i = 0; i < CB.length; i++) {
+      b = CB[i]; if (b.bottom < top || b.top > bot) continue;
+      if (A.tdir < 0 && b.right <= x0) room = Math.min(room, x0 - (b.right + 14));
+      if (A.tdir > 0 && b.left >= x0) room = Math.min(room, (b.left - 14) - x0);
+    }
+    return clampN(room, 6, 44);
+  }
+  function poseAnimal(P, A, dt) {
+    var t = A.t, sc = petScale(P), off = 0, u, T;
+    if (P.act) return;
+    reset(P);
+    P.dir = P.dir || 1;
+    if (A.st === 'idle' || A.st === 'wait') {
+      faceTo(P, A.tdir, dt); P.wagK = SC.give ? 3 : 1.4; P.open = SC.give ? 1 : 0;
+    } else if (A.st === 'think') {
+      P.dir = A.tdir; P.wagK = 0.001; P.blink = -0.5; P.tilt = 0.06; P.vx = 0; P.turnT = 0;   /* frozen: no wag, no blink, no breathing */
+    } else if (A.st === 'happy') {
+      P.dir = A.tdir; P.wagK = 3.6; P.open = 1; P.eyes = 1;
+      P.j = hop((t * 2.2) % 1, 14);
+      u = (t - 0.15) / 0.9; if (u > 0 && u < 1) P.rot = 6.2832 * u * u * (3 - 2 * u);
+      joyPuff(P, A, dt, 0.14);
+      if (A.it && A.it.vis) { A.it.y = GY - 7 - hop((t * 2.2 + 0.15) % 1, 8); }
+    } else if (A.st === 'angry') {
+      T = A.tdir; var it = A.it;
+      P.wagK = 0.001; P.open = 1; P.dir = T;
+      if (t < 0.8) { P.shx = Math.sin(t * 46) * 1.4; P.tilt = -0.1; P.sy = 1 - 0.03 * Math.sin(t * 46); if (it) it.x += Math.sin(t * 40) * 0.25; }
+      else if (t < 1.25) { u = (t - 0.8) / 0.45; P.paw1 = Math.sin(Math.PI * Math.min(1, u * 1.1)); P.tilt = -0.08; P.rot = 0.06 * u; }
+      else if (t < 1.5) { turnAnim(P, (t - 1.25) / 0.25, T, -T); P.open = 0; }
+      else if (t < 2.05) { P.dir = -T; P.open = 0; P.tilt = -0.06; P.shx = Math.sin(t * 30) * 0.7; if (Math.floor(t * 8) !== Math.floor((t - dt) * 8)) emit('puff', P.x - T * 14 * sc, GY - 20 * sc, { vx: -T * 14, vy: -10, size: 2.4, life: 0.5 }); }
+      else if (t < 2.3) { turnAnim(P, (t - 2.05) / 0.25, -T, T); P.open = 0; }
+      else { P.dir = T; }
+      if (it) {   /* kicked back toward Santa, spinning, then gone */
+        if (t >= 0.95) { u = clampN((t - 0.95) / 0.7, 0, 1); it.x = A.home + T * itemReach(A.k) + T * kickDist(A) * u; it.y = GY - 7 - 9 * 4 * u * (1 - u) + 3 * u; it.r = T * u * 7; it.a = 1 - clampN((u - 0.3) / 0.7, 0, 1); }
       }
+    } else if (A.st === 'play') {
+      off = playStep(P, A, dt);
     }
-    if (!pets.ready) {
-      d.x = d.x || mid - 80; c.x = c.x || mid + 80;
-      d.vx = d.vx || 0; c.vx = c.vx || 0; d.turnT = d.turnT || 0; c.turnT = c.turnT || 0;
-      pets.ready = 1;
+    if (A.st !== 'play' && A.st !== 'angry' && A.it && A.it.vis) { A.it.x = A.home + A.tdir * itemReach(A.k); if (A.st !== 'happy') A.it.y = GY - 7; }
+    if (A.it) A.it.age += dt;
+    if (P.mv || P.leg) P.ph += dt * 10;
+    moveToX(P, A.home + off, dt);
+  }
+  function stepScene(dt) {
+    var m = santaCur ? santaCur.mode : '', run = (m === 'arrive' || m === 'cheer' || m === 'give');
+    if (!SC) SC = sceneNew();
+    if (SC.ph === 'idle' && !run) return false;
+    if (!run) {
+      if (m === 'wobble' || m === 'angry') dt = 0;   /* tapped: hold the scene as it is until Santa recovers */
+      else { SC = sceneNew(); return false; }
     }
-    if (t < 1.4) {
-      faceAndGo(d, dGoal, dt, 70, 220);
-      faceAndGo(c, cGoal, dt, 70, 220);
-      if (d.mv || d.leg) d.ph += dt * (5.5 + Math.abs(d.vx) / 6);
+    var C = SC, d = pets.dog, c = pets.cat, L = lane(), sx = santaPos.x || 0, left = sx < L.mid;
+    /* the stage for the scene: clear of the language picker / buttons that sit beside the pets (the wrapped present lands in front of the near animal, its '…' bubble sits above it) */
+    var fLo = L.lo, fHi = L.hi, CB0 = ctlBoxes(), jj, bb;
+    for (jj = 0; jj < CB0.length; jj++) {   /* only what is actually level with the animals / the presents / the '…' bubble matters */
+      bb = CB0[jj]; if (bb.top > petTop + GY + 4 || bb.bottom < petTop + 26) continue;
+      if (bb.right <= W * 0.5) { if (bb.bottom > petTop + 36) fLo = Math.max(fLo, bb.right + (bb.bottom > petTop + GY - 19 ? 40 : 28)); }
+      else if (bb.left >= W * 0.5) fHi = Math.min(fHi, bb.left - 36);
+    }
+    if (fHi - fLo < MINC + 8) { fLo = L.lo; fHi = L.hi; }
+    var gap = clampN((fHi - fLo) * 0.62, MINC + 8, 150), near, far;
+    if (left) { near = fLo; far = Math.min(Math.max(fHi, near + MINC + 8), near + gap); }
+    else { near = fHi; far = Math.max(Math.min(fLo, near - MINC - 8), near - gap); }
+    var ex = clampN((Math.abs(far - near) - MINC - 8) / 2, 2, 12);
+    C.A.cat.home = near; C.A.dog.home = far;
+    C.A.cat.tdir = C.A.dog.tdir = left ? -1 : 1; C.A.cat.ex = C.A.dog.ex = ex;
+    var cur = C.A[C.order[Math.min(1, C.i)]], j;
+    if (!pets.ready) { pets.ready = 1; d.x = d.x || far; c.x = c.x || near; }
+    C.pt += dt;
+    if (C.ph === 'idle') { C.ph = 'walk'; C.pt = 0; }
+    if (C.ph === 'walk') {
+      var okc = faceAndGo(c, near, dt, 90, 260), okd = faceAndGo(d, far, dt, 90, 260);
       if (c.mv || c.leg) c.ph += dt * (5.5 + Math.abs(c.vx) / 6);
-    }
-    if (t >= 1.5 && t < 3.1) {
-      faceTo(d, 1, dt); faceTo(c, -1, dt);
-      d.open = 1; c.open = 1; d.wagK = 3; c.wagK = 2;
-      if (!(giftOnce & 1)) {
-        giftOnce |= 1;
-        gifts = [
-          { k: 'bone', x: sx, y: sy, tx: d.x + 10, ty: GY - 8, t: 0 },
-          { k: 'ball', x: sx, y: sy, tx: d.x - 8, ty: GY - 4, t: 0 },
-          { k: 'fish', x: sx, y: sy, tx: c.x - 8, ty: GY - 8, t: 0 },
-          { k: 'yarn', x: sx, y: sy, tx: c.x + 10, ty: GY - 4, t: 0 }
-        ];
-      }
-    }
-    if (t >= 3.1 && t < 6.6) {
-      var u = (t - 3.1) / 3.5;
-      if (!(giftOnce & 2)) { giftOnce |= 2; burstJoy(mid, GY - 20); burstJoy(d.x, GY - 16); burstJoy(c.x, GY - 16); }
-      if (Math.floor(t * 4) !== Math.floor((t - dt) * 4) && t < 5.5) {
-        emit('heart', d.x + (Math.random() - 0.5) * 16, GY - 30, { vx: (Math.random() - 0.5) * 20, vy: -24, size: 5, life: 1 });
-        emit('star', c.x + (Math.random() - 0.5) * 16, GY - 30, { vx: (Math.random() - 0.5) * 20, vy: -22, size: 4, life: 1 });
-      }
-      /* happy hops + one planned twirl, no sx flicker */
-      var dj = (u * 3) % 1, cj = ((u * 3) + 0.5) % 1;
-      d.j = hop(dj, 18); c.j = hop(cj, 16);
-      if (u > 0.12 && u < 0.55) { d.rot = ((u - 0.12) / 0.43) * Math.PI * 2; }
-      if (u > 0.22 && u < 0.65) { c.rot = ((u - 0.22) / 0.43) * Math.PI * 2; }
-      d.wagK = 3.2; d.open = 1;
-      c.wagK = 2.4; c.open = 1; c.eyes = 1;
-      if (u > 0.45) {
-        faceAndGo(c, cGoal, dt, 50, 200);
-        c.tilt = -0.2; c.rpx = -6; c.rpy = 0;
-      }
-      faceAndGo(d, dGoal, dt, 40, 200);
       if (d.mv || d.leg) d.ph += dt * (5.5 + Math.abs(d.vx) / 6);
-      if (c.mv || c.leg) c.ph += dt * (5.5 + Math.abs(c.vx) / 6);
+      if ((okc && okd && m !== 'arrive') || C.pt > 3.2) { C.ph = 'ready'; C.pt = 0; }
+      [c, d].forEach(function (P) { if (P.act) return; var mv = Math.abs(P.vx) > 5; reset(P); P.mv = P.leg = mv; P.wagK = 1.6; });
+      return true;
     }
-    if (t >= 6.6) {
-      var lp = (t - 6.6) % 7;
-      d.wagK = 2.8; d.open = 1; c.eyes = 1; c.wagK = 2.0;
-      faceAndGo(d, d.x, dt, 20, 120);
-      faceAndGo(c, c.x, dt, 20, 120);
-      if (lp < 2.4) {
-        faceTo(d, 1, dt); faceTo(c, -1, dt);
-        d.j = hop((lp * 1.2) % 1, 12); d.leg = true;
-      } else if (lp < 4.2) {
-        faceTo(d, 1, 0); faceTo(c, -1, 0);
-        d.j = 0; d.rot = -0.2; d.rpx = -8; d.rpy = 0; d.open = 1;
-      } else {
-        d.j = hop(((lp - 4.2) * 1.4) % 1, 8); d.open = 1;
+    if (C.ph === 'ready') { if (C.pt > 0.6) startOffer(); }
+    else if (C.ph === 'offer') {
+      C.hand = [12, -24 + Math.sin(C.pt * 6) * 0.8];
+      if (C.pt >= T_OFFER) { C.ph = 'fly'; C.pt = 0; }
+    } else if (C.ph === 'fly') {
+      if (C.pt < T_REL) { var k = C.pt / T_REL; C.hand = [12 - 9 * k, -24 - 9 * k]; }
+      else if (C.pt < T_REL + 0.15) { var k2 = (C.pt - T_REL) / 0.15; C.hand = [3 + 14 * k2, -33 + 13 * k2]; }
+      else C.hand = [17, -20];
+      if (C.pt >= T_REL && !C.fl) {
+        var hs = handScreen(), sy0 = hs.y, ex0 = cur.home + cur.tdir * itemReach(cur.k), ey0 = petTop + GY - 7;
+        var CB = ctlBoxes(), lo = Math.min(hs.x, ex0) - 8, hi = Math.max(hs.x, ex0) + 8, minY = 8, b, mid = (sy0 + ey0) / 2;
+        for (j = 0; j < CB.length; j++) { b = CB[j]; if (b.right < lo || b.left > hi || b.bottom > mid) continue; minY = Math.max(minY, b.bottom + 12); }
+        C.fl = { x0: hs.x, y0: sy0, x1: ex0, y1: ey0, pk: Math.max(2, Math.min(24, mid - minY)), drop: false };
+        var q, fp, bk = false;   /* if the arc would sweep over a button / the QR corner, he poofs it away and it drops in from above the animal instead */
+        for (q = 0; q <= 1.0001 && !bk; q += 0.04) { fp = flightPos(C, T_REL + q * (T_FLY - T_REL)); for (j = 0; j < CB.length; j++) { b = CB[j]; if (fp.x + 10 > b.left - 2 && fp.x - 10 < b.right + 2 && fp.y + 10 > b.top - 2 && fp.y - 10 < b.bottom + 2) { bk = true; break; } } }
+        C.fl.drop = bk;
       }
-      if (lp < 2) { c.paw1 = 1; c.j = hop((lp * 1.5) % 1, 6); }
-      else if (lp < 4) { c.j = hop(((lp - 2) * 1.1) % 1, 10); c.open = 1; }
-      else {
-        faceAndGo(c, c.x, dt, 30, 120);
-        c.tilt = -0.18; c.rot = -0.1; c.rpx = -5; c.rpy = 0; c.eyes = 1;
-        if (Math.floor(t * 3) !== Math.floor((t - dt) * 3)) sparks(c, 1, 24);
+      if (C.pt >= T_FLY) {
+        C.ph = 'wait'; C.pt = 0; C.give = false; C.fl = null; C.hand = [12, -24];
+        cur.it.box = false; cur.it.vis = true; cur.it.age = 0; cur.st = 'think'; cur.t = 0;
+        cur.it.x = cur.home + cur.tdir * itemReach(cur.k); cur.it.y = GY - 7;
+        for (j = 0; j < 6; j++) emit('puff', cur.it.x + (Math.random() - 0.5) * 10, GY - 8 + (Math.random() - 0.5) * 6, { vx: (Math.random() - 0.5) * 30, vy: -14, size: 2 + Math.random() * 1.5, life: 0.5 });
+        for (j = 0; j < 5; j++) emit('star', cur.it.x + (Math.random() - 0.5) * 18, GY - 14, { vx: (Math.random() - 0.5) * 36, vy: -22 - Math.random() * 14, size: 2.5, life: 0.8 });
       }
-      if (d.mv || d.leg) d.ph += dt * (5.5 + Math.abs(d.vx) / 6);
-      if (c.mv || c.leg) c.ph += dt * (5.5 + Math.abs(c.vx) / 6);
-      if (Math.floor(t * 1.4) !== Math.floor((t - dt) * 1.4)) {
-        emit('heart', (Math.random() < 0.5 ? d.x : c.x), GY - 28, { vx: (Math.random() - 0.5) * 16, vy: -18, size: 4, life: 1.1 });
-      }
+    } else if (C.ph === 'wait') {
+      cur.t += 0;   /* the animal's own timers drive the rest (below) */
+    } else if (C.ph === 'gap') {
+      if (C.pt >= 0.5) startOffer();
     }
-    for (var i = 0; i < gifts.length; i++) {
-      var g = gifts[i], u = Math.min(1, (t - 1.5) / 1.2);
-      if (t < 1.5) { g.x = sx; g.y = sy; }
-      else if (u < 1) {
-        var e = u * u * (3 - 2 * u);
-        g.x = sx + (g.tx - sx) * e; g.y = sy + (g.ty - sy) * e - Math.sin(u * Math.PI) * 22;
-      } else {
-        var own = (g.k === 'bone' || g.k === 'ball') ? d : c;
-        if (g.k === 'ball') {
-          var bp = (t - 3) * 2.2;
-          g.x = own.x + Math.sin(bp) * 22; g.y = GY - 6 - Math.abs(Math.sin(bp * 1.6)) * 16;
-        } else if (g.k === 'yarn') {
-          var yp = (t - 3) * 2.6;
-          g.x = own.x + Math.cos(yp) * 18; g.y = GY - 5 - Math.abs(Math.sin(yp * 1.4)) * 8; g.ang = yp;
-        } else if (g.k === 'bone') {
-          g.x = own.x + own.dir * 16; g.y = GY - 10 - (own.j || 0) * 0.3;
-        } else if (g.k === 'fish') {
-          g.x = own.x - own.dir * 14; g.y = GY - 8 - Math.sin(t * 3) * 2;
-        }
+    /* each animal's own clock */
+    [c, d].forEach(function (P) {
+      var A = C.A[P.k];
+      if (P.act) return;
+      A.t += dt;
+      if (A.st === 'think' && A.t >= T_THINK) {
+        A.st = A.like ? 'happy' : 'angry'; A.t = 0; A.joy = 0;
+        if (A.like) burstJoy(P.x, GY - 16);
+      } else if (A.st === 'happy' && A.t >= T_HAPPY) {
+        A.st = 'play'; A.t = 0; A.joy = 0;
+        if (C.ph === 'wait' && A === cur) { if (C.i === 0) { C.i = 1; C.ph = 'gap'; C.pt = 0; } else { C.ph = 'final'; C.pt = 0; C.done = true; } }
+      } else if (A.st === 'angry' && A.t >= T_ANGRY) {
+        A.st = 'idle'; A.t = 0; A.it = null;
+        if (C.ph === 'wait' && A === cur) { C.ph = 'gap'; C.pt = 0; }
       }
-    }
+    });
+    poseAnimal(c, C.A.cat, dt); poseAnimal(d, C.A.dog, dt);
+    [c, d].forEach(function (P) { if (P.act) { /* tapped while idle/playing: the tap action owns the pose */ } });
+    sepPets(d, c);
+    jCap(d); jCap(c);
+    return true;
+  }
+  function stepGift() {}
+  /* ---------- presents: small canvas art, ±10 units around (0,0) ---------- */
+  function lnS(c, x1, y1, x2, y2, col, w) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+  function dotC(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); }
+  function rectC(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
+  function polyC(c, pts, col, stroke) { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill(); if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1; c.stroke(); } }
+  function giftBox(c, col) {
+    rectC(c, -7, -5, 14, 11, col); rectC(c, -7, 3, 14, 3, 'rgba(0,0,0,.2)'); rectC(c, -1.3, -5, 2.6, 11, '#fff');
+    rectC(c, -8, -8.5, 16, 4, col); rectC(c, -8, -6, 16, 1.2, 'rgba(0,0,0,.18)'); rectC(c, -1.3, -8.5, 2.6, 4, '#fff');
+    c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(-3.2, -11, 3, 2.2, -0.5, 0, 6.2832); c.stroke(); c.beginPath(); c.ellipse(3.2, -11, 3, 2.2, 0.5, 0, 6.2832); c.stroke();
+  }
+  var ICON = {
+    fish: function (c, o) { var f = 1 - (o.eat || 0); c.save(); if (f < 1) { c.beginPath(); c.rect(-12 + 24 * (1 - f) * 0.55, -12, 30, 24); c.clip(); } ell(c, -1, 0, 8, 4.8, '#4aa3e8'); ell(c, -1, 1.6, 6.5, 2.2, '#bfe3ff'); polyC(c, [6, 0, 12, -5, 12, 5], '#3d8fd6'); polyC(c, [-2, -4, 2, -8, 3, -3.5], '#2f7ac0'); dotC(c, -5, -1, 1.3, '#fff'); dotC(c, -5.3, -1, 0.6, '#123'); lnS(c, 1, -3, 1, 3, 'rgba(255,255,255,.5)', 0.9); lnS(c, 3.5, -2.5, 3.5, 2.5, 'rgba(255,255,255,.5)', 0.9); c.restore(); if (f < 0.95) { lnS(c, -6 + 12 * (1 - f) * 0.55, 0, 7, 0, '#eee', 1); } },
+    yarn: function (c) { dotC(c, 0, 0, 7.5, '#f07aa8'); c.strokeStyle = '#c94d82'; c.lineWidth = 1; [[5.5, 0.3, 2.9], [3.7, 3.6, 6.2], [4.8, 1.2, 4.2]].forEach(function (a) { c.beginPath(); c.arc(0, 0, a[0], a[1], a[2]); c.stroke(); }); c.beginPath(); c.moveTo(-5, 5); c.bezierCurveTo(-8, 8, -11, 5, -12, 8); c.stroke(); dotC(c, -3, -3, 1.6, 'rgba(255,255,255,.45)'); },
+    catnip: function (c) { lnS(c, 0, 9, 0, -7, '#2c8a3a', 1.8); [[-1, 5], [1, 2], [-1, -1], [1, -4]].forEach(function (p, i) { c.save(); c.translate(p[0], p[1]); c.rotate(i % 2 ? 0.7 : -0.7); ell(c, i % 2 ? 4.5 : -4.5, 0, 4.6, 2.2, i % 2 ? '#52c45e' : '#3fae4e'); c.restore(); }); dotC(c, 0, -8, 2, '#b58cf0'); dotC(c, -1.8, -6.2, 1.5, '#c9a8f6'); dotC(c, 1.8, -6.2, 1.5, '#a67be8'); },
+    teaser: function (c, o) { lnS(c, -9, 9, 0, 0, '#9a6b3c', 2.2); c.save(); c.translate(0, 0); c.rotate(o.ang || 0); lnS(c, 0, 0, 1, -6, '#c9c9d4', 0.9); c.translate(1, -6); c.rotate(0.3); ell(c, 0, -4, 2.6, 6, '#ff8a5c'); ell(c, 0.6, -4.5, 1.1, 5, '#ffd0a8'); lnS(c, 0, 1, 0, -9, '#a8431f', 0.7); c.restore(); dotC(c, -9, 9, 1.6, '#e24b4b'); },
+    cushion: function (c) { ell(c, 0, 1.5, 11, 5.6, '#a56bd8'); ell(c, 0, 0, 10.5, 5, '#c79af0'); ell(c, -2.5, -1.4, 5, 1.8, 'rgba(255,255,255,.35)'); dotC(c, 0, 0.3, 1.1, '#6d3fa0'); [[-10, 0], [10, 0]].forEach(function (p) { dotC(c, p[0], p[1] + 2, 1.7, '#ffd23a'); }); },
+    bone: function (c) { rectC(c, -6, -2, 12, 4, '#f4ead2'); [[-6.5, -2.4], [-6.5, 2.4], [6.5, -2.4], [6.5, 2.4]].forEach(function (p) { dotC(c, p[0], p[1], 2.6, '#f4ead2'); }); c.strokeStyle = '#b79b6a'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-6, 2); c.lineTo(6, 2); c.stroke(); },
+    ball: function (c) { dotC(c, 0, 0, 7, '#d4ec2a'); c.strokeStyle = '#fff'; c.lineWidth = 1.3; c.beginPath(); c.arc(-6.3, 0, 6.2, -0.9, 0.9); c.stroke(); c.beginPath(); c.arc(6.3, 0, 6.2, 2.24, 4.04); c.stroke(); dotC(c, -2.5, -2.8, 1.6, 'rgba(255,255,255,.5)'); },
+    frisbee: function (c) { ell(c, 0, 1, 10.5, 3.6, '#c42f2f'); ell(c, 0, -0.4, 10.5, 3.6, '#ff5a4d'); ell(c, 0, -0.9, 6.2, 1.8, '#ff9e92'); ell(c, 0, -0.8, 3, 0.9, '#ff5a4d'); },
+    rope: function (c) { lnS(c, -9, 0, 9, 0, '#c99a52', 4.6); c.strokeStyle = '#8a6430'; c.lineWidth = 0.9; for (var x = -7; x < 8; x += 3) { c.beginPath(); c.moveTo(x, -2.2); c.lineTo(x + 2, 2.2); c.stroke(); } dotC(c, -9.5, 0, 3, '#e24b4b'); dotC(c, 9.5, 0, 3, '#e24b4b'); },
+    sausage: function (c, o) { var f = 1 - (o.eat || 0); c.save(); if (f < 1) { c.beginPath(); c.rect(-12 + 24 * (1 - f) * 0.55, -12, 30, 24); c.clip(); } lnS(c, -6, 1, 6, -1, '#9d3b25', 7.4); lnS(c, -6, 1, 6, -1, '#d4623f', 6); lnS(c, -5, -0.4, 5, -2, 'rgba(255,255,255,.35)', 1.4); c.restore(); },
+    bath: function (c) { polyC(c, [-10, -1, 10, -1, 8, 6, -8, 6], '#dff0ff', '#7aa6cc'); rectC(c, -10, -2, 20, 2, '#fff'); ell(c, 0, -1, 9, 1.4, '#7fc4ff'); dotC(c, -5, -5, 2.6, '#fff'); dotC(c, -1, -7, 2, '#e8f6ff'); dotC(c, 3, -4.5, 2.6, '#fff'); dotC(c, 6, -7.5, 1.6, '#e8f6ff'); rectC(c, -8, 6, 2.4, 2.4, '#7aa6cc'); rectC(c, 5.6, 6, 2.4, 2.4, '#7aa6cc'); },
+    vacuum: function (c) { ell(c, -3, 3, 7, 5, '#e24b4b'); ell(c, -3, 1.6, 5, 2.6, '#f27a7a'); dotC(c, -7, 7, 2, '#444'); dotC(c, 1, 7, 2, '#444'); c.strokeStyle = '#8a8f9a'; c.lineWidth = 2; c.beginPath(); c.moveTo(2, 0); c.quadraticCurveTo(8, -2, 7, -8); c.stroke(); rectC(c, 4, -10, 7, 2.4, '#5a5f6a'); },
+    cucumber: function (c) { c.save(); c.rotate(-0.45); ell(c, 0, 0, 10.5, 3.8, '#2f8f3f'); ell(c, 0, -1, 9.5, 1.6, '#5ec36b'); [[-5, 0.5], [-1, 1.4], [4, 0.6], [7, -0.6]].forEach(function (p) { dotC(c, p[0], p[1], 0.7, '#1d6a2b'); }); c.restore(); },
+    spray: function (c) { rectC(c, -4, -1, 8, 10, '#6ab8f0'); rectC(c, -4, 2, 8, 3, '#e8f6ff'); rectC(c, -2.5, -4, 5, 3, '#aab4c2'); polyC(c, [-3, -7, 5, -7, 7, -4, -3, -4], '#555c68'); rectC(c, 5, -6, 3, 1.6, '#555c68'); dotC(c, 10, -6, 0.9, '#8fd0ff'); dotC(c, 11, -3.5, 0.8, '#8fd0ff'); dotC(c, 12, -8, 0.8, '#8fd0ff'); },
+    lemon: function (c) { ell(c, 0, 1, 8.6, 6, '#f2d12e', -0.25); dotC(c, -8.4, 3, 1.3, '#f2d12e'); dotC(c, 8.4, -1.2, 1.3, '#f2d12e'); ell(c, -2.5, -1.2, 3.4, 1.5, 'rgba(255,255,255,.4)', -0.4); ell(c, 4, -5.5, 3.6, 1.8, '#4caf50', -0.5); },
+    dryer: function (c) { ell(c, -1, -2, 8, 5, '#f26aa0'); rectC(c, 4, -5.5, 4, 7, '#b9bdc8'); rectC(c, -3.5, 1, 4, 8, '#c94d82'); lnS(c, 10, -4, 13, -4.6, '#aee', 1); lnS(c, 10, -1.6, 13.5, -1.6, '#aee', 1); },
+    clipper: function (c) { polyC(c, [-8, -1, 6, -3, 8, 1, -8, 3], '#b9c0cc', '#6b7280'); lnS(c, -8, 4, 8, 3, '#8a93a3', 2); dotC(c, 1, -1, 1, '#6b7280'); },
+    umbrella: function (c) { c.fillStyle = '#e4423f'; c.beginPath(); c.arc(0, 0, 10, Math.PI, 0); for (var i = 0; i < 4; i++) c.arc(7.5 - i * 5, 0, 2.5, 0, Math.PI, false); c.fill(); lnS(c, 0, -10, 0, -12, '#555', 1.2); c.strokeStyle = '#7a4b25'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 8); c.arc(-2, 8, 2, 0, Math.PI); c.stroke(); lnS(c, -3, -9, -3, 0, 'rgba(255,255,255,.35)', 1.2); },
+    chili: function (c) { c.strokeStyle = '#d82a1a'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(5, -5); c.quadraticCurveTo(7, 6, -7, 7); c.stroke(); c.strokeStyle = '#ff6a50'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(5.8, -3); c.quadraticCurveTo(7.6, 4.4, -3, 6); c.stroke(); lnS(c, 5, -6, 4, -9, '#2c8a3a', 2.2); },
+    onion: function (c) { ell(c, 0, 2, 8, 7, '#e8c06a'); ell(c, 0, 2, 5, 6.6, '#d9a2c2'); lnS(c, 0, -4.5, 0, 9, 'rgba(120,70,60,.4)', 0.8); polyC(c, [-1.5, -3, 1.5, -3, 0, -9], '#cfa65a'); lnS(c, -1, 9, -2, 11, '#a8895a', 0.8); lnS(c, 1, 9, 2, 11, '#a8895a', 0.8); },
+    firecracker: function (c) { c.save(); c.rotate(0.5); rectC(c, -3.2, -7, 6.4, 14, '#d8262b'); rectC(c, -3.2, -3.2, 6.4, 2.2, '#ffd23a'); rectC(c, -3.2, 2, 6.4, 2.2, '#ffd23a'); lnS(c, 0, -7, 1, -10, '#333', 1); c.restore(); star(c, 4.4, -10.4, 2.8); },
+    garlic: function (c) { ell(c, 0, 2.5, 7.5, 6.5, '#f6f1e6'); c.strokeStyle = '#cfc6b0'; c.lineWidth = 0.9; [-3.5, 0, 3.5].forEach(function (x) { c.beginPath(); c.moveTo(x * 0.5, -3.5); c.quadraticCurveTo(x * 1.6, 3, x * 0.8, 9); c.stroke(); }); polyC(c, [-1.5, -3, 1.5, -3, 0.5, -9], '#f6f1e6', '#cfc6b0'); },
+    balloon: function (c) { ell(c, 0, -2, 6.6, 8, '#ff5c93'); ell(c, -2.4, -5, 1.8, 2.8, 'rgba(255,255,255,.45)', 0.3); polyC(c, [-1.4, 6, 1.4, 6, 0, 4.4], '#d93a76'); c.strokeStyle = '#777'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(0, 6); c.quadraticCurveTo(-3, 9, 0, 11); c.stroke(); },
+    syringe: function (c) { c.save(); c.rotate(-0.4); rectC(c, -7, -2.6, 11, 5.2, '#e8f3ff'); c.strokeStyle = '#4a7fb0'; c.lineWidth = 0.8; c.strokeRect(-7, -2.6, 11, 5.2); rectC(c, -5, -1.2, 5, 2.4, '#5ab0ff'); rectC(c, -10, -3.6, 3, 7.2, '#8a93a3'); lnS(c, -7, 0, -10.5, 0, '#8a93a3', 1.4); lnS(c, 4, 0, 11, 0, '#b9bdc8', 1.1); c.restore(); },
+    alarm: function (c) { dotC(c, -5.4, -7.2, 2.4, '#e24b4b'); dotC(c, 5.4, -7.2, 2.4, '#e24b4b'); dotC(c, 0, 1, 8, '#e24b4b'); dotC(c, 0, 1, 6.2, '#fff8e8'); lnS(c, 0, 1, 0, -3.4, '#333', 1.2); lnS(c, 0, 1, 3.2, 2.4, '#333', 1.2); lnS(c, -5, 9, -7, 11, '#555', 1.4); lnS(c, 5, 9, 7, 11, '#555', 1.4); },
+    chocolate: function (c) { rectC(c, -7, -5, 14, 10, '#5a3017'); c.strokeStyle = '#8a5a35'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(-2.3, -5); c.lineTo(-2.3, 5); c.moveTo(2.3, -5); c.lineTo(2.3, 5); c.moveTo(-7, 0); c.lineTo(7, 0); c.stroke(); rectC(c, -7, 2, 14, 3, '#d9a53a'); rectC(c, -7, 3, 14, 0.8, '#fff3b0'); },
+    grapes: function (c) { [[-4, -2], [0, -3], [4, -2], [-2, 1.4], [2, 1.4], [0, 5]].forEach(function (p) { dotC(c, p[0], p[1], 3.1, '#7a45b8'); dotC(c, p[0] - 0.8, p[1] - 0.9, 0.9, 'rgba(255,255,255,.5)'); }); lnS(c, 0, -5, 1, -9, '#6b4a2a', 1.2); ell(c, 4.5, -8, 3.4, 1.8, '#4caf50', -0.4); },
+    shampoo: function (c) { rectC(c, -4, -3, 8, 12, '#ff9ccc'); rectC(c, -4, 0.5, 8, 4.5, '#fff'); rectC(c, -2, -6, 4, 3, '#7a7f8c'); rectC(c, -1.2, -9, 5, 2, '#7a7f8c'); dotC(c, 8, -5, 2, 'rgba(255,255,255,.9)'); dotC(c, -7.5, -6, 1.5, 'rgba(255,255,255,.9)'); dotC(c, 9.5, -1, 1.2, 'rgba(255,255,255,.9)'); },
+    thunder: function (c) { dotC(c, -4, -3, 4.8, '#8f98ab'); dotC(c, 2, -5, 5.8, '#9aa3b6'); dotC(c, 7, -2, 4, '#8f98ab'); rectC(c, -4, -3, 11, 4.5, '#8f98ab'); polyC(c, [1, 1, 6, 1, 3, 5.4, 6.6, 5.4, -2, 12, 0, 6.6, -3, 6.6], '#ffd93a', '#c99a00'); },
+    cone: function (c) { polyC(c, [-3.5, -2, 3.5, -2, 10, 7, -10, 7], '#f1e6c4', '#b8a574'); ell(c, 0, 7, 10, 2.4, '#e1d4a8'); ell(c, 0, 7, 8.5, 1.5, '#8a7a50'); ell(c, 0, -2, 3.5, 1.2, '#d9c995'); lnS(c, -2.5, 0, -6.5, 5.5, 'rgba(255,255,255,.5)', 1); },
+    pill: function (c) { c.save(); c.rotate(-0.6); c.fillStyle = '#e24b4b'; c.beginPath(); c.arc(-4, 0, 3.8, Math.PI / 2, Math.PI * 1.5); c.lineTo(0, -3.8); c.lineTo(0, 3.8); c.closePath(); c.fill(); c.fillStyle = '#f4f4f4'; c.beginPath(); c.arc(4, 0, 3.8, -Math.PI / 2, Math.PI / 2); c.lineTo(0, 3.8); c.lineTo(0, -3.8); c.closePath(); c.fill(); lnS(c, -4, -2, 3, -2, 'rgba(255,255,255,.45)', 1); c.restore(); }
+  };
+  function drawPresent(c, key, o) { var f = ICON[key]; if (f) f(c, o || {}); }
+  function drawItemAt(c, A, it, sIt) {
+    var pop = it.age < 0.3 ? 1 + 0.45 * Math.sin(Math.PI * Math.min(1, it.age / 0.3)) : 1, s = sIt * pop * (it.s || 1);
+    c.save(); c.globalAlpha = Math.max(0, it.a); c.translate(it.x, it.y); if (it.r) c.rotate(it.r); c.scale(s, s);
+    if (it.key === 'cushion') c.translate(0, -1);
+    if (it.key === 'teaser') c.translate(-2, 1);
+    drawPresent(c, it.key, it);
+    c.restore();
+  }
+  function drawSceneBack(c) {
+    if (!SC || RM) return;
+    var A = SC.A.cat, it = A.it;
+    if (it && it.vis && it.key === 'cushion' && A.st === 'play') drawItemAt(c, A, it, 0.8);
+  }
+  function drawThink(c, x, y, t) {
+    var i;
+    c.save(); c.globalAlpha = Math.min(1, t * 8);
+    c.fillStyle = '#fff'; c.strokeStyle = '#8a90a8'; c.lineWidth = 1;
+    c.beginPath(); c.ellipse(x, y, 15, 8.6, 0, 0, 6.2832); c.fill(); c.stroke();
+    c.beginPath(); c.arc(x - 8, y + 11.5, 2.4, 0, 6.2832); c.fill(); c.stroke();
+    c.beginPath(); c.arc(x - 11.5, y + 16, 1.5, 0, 6.2832); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(x, y, 14, 7.6, 0, 0, 6.2832); c.fill();
+    for (i = 0; i < 3; i++) { if (t > 0.15 + i * 0.85) dotC(c, x - 7 + i * 7, y + 0.4, 1.9, '#4a4f66'); }
+    c.restore();
+  }
+  function drawAnger(c, P, t, fade) {
+    var sc = petScale(P), hx = P.x + (P.shx || 0) + P.dir * 9 * sc, hy = GY - 40 * sc - (P.j || 0), k = (1.5 + 0.35 * Math.sin(t * 14)) * (sc < 1 ? 0.9 : 1);
+    c.save(); c.globalAlpha = fade;
+    c.save(); c.translate(hx - 6, hy - 1); c.scale(k, k); drawAngerMark(c, 0, 0); c.restore();
+    c.save(); c.translate(hx + 5, hy - 7); c.scale(k * 0.8, k * 0.8); drawAngerMark(c, 0, 0); c.restore();
+    c.restore();
   }
   function drawGifts(c) {
-    for (var i = 0; i < gifts.length; i++) {
-      var g = gifts[i];
-      var catG = (g.k === 'fish' || g.k === 'yarn');
-      c.save(); c.translate(g.x, g.y); if (g.ang) c.rotate(g.ang * 0.3);
-      if (catG) c.scale(0.72, 0.72);
-      drawIcon(c, g.k, 0, 0); c.restore();
+    if (!SC || RM) return;
+    var C = SC, sIt, k, A, it, P, u;
+    ['cat', 'dog'].forEach(function (key) {
+      A = C.A[key]; it = A.it; P = pets[key]; sIt = key === 'cat' ? 0.8 : 1;
+      if (it && it.vis && !(it.key === 'cushion' && A.st === 'play')) drawItemAt(c, A, it, sIt);
+      if (A.st === 'think') drawThink(c, P.x + P.dir * 13 * petScale(P) + (key === 'cat' ? 4 : 5), GY - (key === 'cat' ? 48 : 58), A.t);
+      if (A.st === 'angry' && A.t < 2.2) drawAnger(c, P, A.t, A.t > 1.9 ? Math.max(0, (2.2 - A.t) / 0.3) : 1);
+    });
+  }
+  function flightPos(C, pt) {
+    var F = C.fl, u = clampN((pt - T_REL) / (T_FLY - T_REL), 0, 1), x, y, k, sc = 1, rot = 0, a = 1;
+    if (!F.drop) { x = F.x0 + (F.x1 - F.x0) * u; y = F.y0 + (F.y1 - F.y0) * u - F.pk * 4 * u * (1 - u); rot = u * 6.2832 * 1.3 * (C.A[C.order[Math.min(1, C.i)]].tdir); return { x: x, y: y, u: u, sc: 1, rot: rot, a: 1, poof: false }; }
+    if (u < 0.3) { k = u / 0.3; return { x: F.x0, y: F.y0, u: u, sc: 1 - k, rot: k * 6.2832, a: 1, poof: true, k: k }; }
+    k = (u - 0.3) / 0.7; y = (petTop + 8) + (F.y1 - (petTop + 8)) * (k * k);
+    return { x: F.x1, y: y, u: u, sc: 0.5 + 0.5 * k, rot: (1 - k) * 2.2 * (C.A[C.order[Math.min(1, C.i)]].tdir), a: 1, poof: false, drop: true };
+  }
+  /* the wrapped box in Santa's hand, then in the air — drawn on Santa's own full-screen layer so it starts exactly at his hand */
+  function drawSceneBox(c) {
+    var C = SC;
+    if (!C || RM || !santaCur || !(C.ph === 'offer' || C.ph === 'fly')) return;
+    var A2 = C.A[C.order[Math.min(1, C.i)]], bx, by, rot = 0, s2 = (A2.k === 'cat' ? 0.85 : 1) * Math.max(0.6, santaCur.sc), cur = A2.it, u;
+    if (!cur || !cur.box) return;
+    if (C.ph === 'fly' && C.fl && C.pt >= T_REL) {
+      var fp = flightPos(C, C.pt); bx = fp.x; by = fp.y; rot = fp.rot; s2 = s2 + (((A2.k === 'cat' ? 0.8 : 1) - s2) * fp.u) ; s2 *= fp.sc;
+      if (fp.poof) { c.save(); c.fillStyle = '#ffe36a'; for (u = 0; u < 4; u++) star(c, bx + Math.cos(u * 1.6 + fp.k * 3) * (8 + fp.k * 10) * santaCur.sc, by + Math.sin(u * 1.6 + fp.k * 3) * (8 + fp.k * 10) * santaCur.sc, 2 * (1 - fp.k) + 0.6); c.restore(); }
+      if (s2 < 0.05) return;
+    } else {
+      var hs = handScreen(); bx = hs.x; by = hs.y - 4 * santaCur.sc;
+      if (C.ph === 'offer') s2 *= Math.min(1, 0.4 + C.pt * 3.5);
     }
+    c.save(); c.translate(bx, by); c.rotate(rot); c.scale(s2, s2); giftBox(c, cur.col); c.restore();
   }
   function drawSantaLayer(dt) {
     if (!santaCv || !santaOn) return;
@@ -1814,13 +2035,14 @@
     var y = RM ? (CELEB ? tg.y1 : tg.S) : st.y;
     var at = pathAt(tg, y);
     santaPos.x = at.x; santaPos.y = y;
-    santaCur = { x: at.x, y: y, side: tg.side, sc: at.sc, mode: RM ? (CELEB ? 'cheer' : 'climb') : st.mode, S: tg.S, y1: tg.y1, y0: tg.y0, f: tg.f, rope: at.rope, path: tg.path, gutter: tg.gutter };
+    santaCur = { x: at.x, y: y, side: tg.side, sc: at.sc, mode: RM ? (CELEB ? 'cheer' : 'climb') : ((st.mode === 'cheer' && SC && SC.give && petOn) ? 'give' : st.mode), S: tg.S, y1: tg.y1, y0: tg.y0, f: tg.f, rope: at.rope, path: tg.path, gutter: tg.gutter };
     climbAnim.y = y; climbAnim.mode = santaCur.mode; climbAnim.S = tg.S; climbAnim.top = tg.y1; climbAnim.P = st.P;
     drawRope(c, tg);
     if ((st.mode === 'cheer' || st.mode === 'arrive') && !RM) drawCheerFX(c, at.x, y, santaClock);
     c.save(); c.translate(at.x, y);
     drawSantaFig(c, true, (tapReact && !RM) ? tapReact.t : santaClock, tg.side, santaCur.mode, st.ph, at.sc * ((santaCur.mode === 'lie' || santaCur.mode === 'wait') ? lieFit(santaCur) : 1));
     c.restore();
+    drawSceneBox(c);
     syncSantaHit();
   }
   function drawCheerFX(c, x, y, t) {
@@ -1910,7 +2132,9 @@
         }
         placeHats();
       } else for (var i = 0; i < hats.length; i++) hats[i].style.display = 'none';
+      var wasSanta = santaOn;
       santaOn = !!title && !!DAY;
+      if (CELEB && santaOn && !wasSanta) sceneReset();   /* the menu is back (battle ended, page revisited…): Santa climbs again from the bottom and the whole scene restarts */
       if (santaCv) {
         santaCv.style.display = santaOn ? '' : 'none';
         if (!santaOn && santaHitEl) santaHitEl.style.display = 'none';
@@ -1921,7 +2145,7 @@
       if (santaHitEl) santaHitEl.style.display = 'none';
     }
     if (petCv) {
-      if (wantPets !== petOn) { petOn = wantPets; if (!wantPets) petCv.style.display = 'none'; }
+      if (wantPets !== petOn) { petOn = wantPets; if (!wantPets) petCv.style.display = 'none'; else if (CELEB) sceneReset(); }
       if (petOn) { petGround(); if (RM) { if (pets && !pets.ready) { pets.dog.x = atX(0.40); pets.cat.x = atX(0.56); pets.dog.dir = 1; pets.cat.dir = -1; reset(pets.dog); reset(pets.cat); sitPose(pets.dog); sitPose(pets.cat); pets.ready = 1; } drawPets(); } }
     }
     if (snowOn || petOn || santaOn) startLoop(); else stopLoop();
@@ -1939,6 +2163,31 @@
     if (tapReact) tapReact.t = Math.max(0, t);
     drawSantaLayer(0);
     return { cur: santaCur, tap: tapReact, n: santaTapN, box: santaBox() };
+  };
+  window.__nkDeco.scene = function () { return SC; };
+  window.__nkDeco.sceneReset = function () { sceneReset(); };
+  window.__nkDeco.sceneRects = function () {   /* screen rects of everything the present scene draws (for overlap checks) */
+    var out = [], C = SC; if (!C) return out;
+    ['cat', 'dog'].forEach(function (k) {
+      var A = C.A[k], it = A.it, P = pets[k], sc = petScale(P), r;
+      out.push({ n: k, b: petBoxVP(P) });
+      if (it && it.vis && it.a > 0.05) { r = 11 * (k === 'cat' ? 0.8 : 1); out.push({ n: k + '-item', b: { left: it.x - r, right: it.x + r, top: petTop + it.y - r, bottom: petTop + it.y + r } }); }
+      if (A.st === 'think') { var bx = P.x + P.dir * 13 * sc + (k === 'cat' ? 4 : 5), by = GY - (k === 'cat' ? 48 : 58); out.push({ n: k + '-bubble', b: { left: bx - 16, right: bx + 16, top: petTop + by - 9.5, bottom: petTop + by + 17 } }); }
+      if (A.st === 'angry' && A.t < 2.2) { var hx = P.x + P.dir * 9 * sc, hy = GY - 40 * sc; out.push({ n: k + '-anger', b: { left: hx - 16, right: hx + 14, top: petTop + hy - 20, bottom: petTop + hy + 6 } }); }
+    });
+    if (santaCur && (C.ph === 'offer' || C.ph === 'fly')) {
+      var cur = C.A[C.order[Math.min(1, C.i)]], bx2, by2, u, hs = handScreen();
+      if (C.ph === 'fly' && C.fl && C.pt >= T_REL) { u = flightPos(C, C.pt); bx2 = u.x; by2 = u.y; } else { bx2 = hs.x; by2 = hs.y; }
+      out.push({ n: 'box', b: { left: bx2 - 8, right: bx2 + 8, top: by2 - 9, bottom: by2 + 7 } });
+    }
+    return out;
+  };
+  window.__nkDeco.sim = function (secs) {
+    window.__nkDecoHold = true; var dt = 1 / 30, n = Math.round(secs / dt), i;
+    if (!SC) SC = sceneNew();
+    for (i = 0; i < n; i++) { santaClock += dt; drawSantaLayer(0); if (petOn) stepPets(dt); }
+    drawSantaLayer(0); if (petOn) drawPets();
+    return SC ? { ph: SC.ph, pt: +SC.pt.toFixed(2), i: SC.i, done: SC.done, cat: { st: SC.A.cat.st, key: SC.A.cat.key, n: SC.A.cat.n, t: +SC.A.cat.t.toFixed(2) }, dog: { st: SC.A.dog.st, key: SC.A.dog.key, n: SC.A.dog.n, t: +SC.A.dog.t.toFixed(2) }, santa: santaCur && santaCur.mode } : null;
   };
   var _santaAt = window.__nkDeco.santaAt;
   window.__nkDeco.santaAt = function (clock) {
