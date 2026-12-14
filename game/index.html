@@ -27,13 +27,13 @@
 })();
 </script>
 <meta charset="UTF-8" />
-<script>window.NK_I18N_CFG={"base": "../", "anchors": [[".start-title", "prepend"]], "skip": ".piece,.hand-piece,.board,.sr-piece"};</script><script src="../i18n/i18n.js?v=20261202134117"></script>
+<script>window.NK_I18N_CFG={"base": "../", "anchors": [[".start-title", "prepend"]], "skip": ".piece,.hand-piece,.board,.sr-piece"};</script><script src="../i18n/i18n.js?v=20261215022951"></script>
 <!--nk-autoupdate--><script>
 /* 自動更新: 新しい版が公開されたら、安全なとき（タイトル画面など・試合中でない）だけ自動で読み込み直す。記録(localStorage)には触れない。 */
 (function () {
-  var PAGE_LABEL = '2026-12-04 01:27:03';
+  var PAGE_LABEL = '2026-12-15 02:29:51';
   var URL = '/shogi/version.json', KEY = 'nkReloadFor:shogi', EVERY = 60;
-  function safe() { try { return !!(document.querySelector('.start-overlay') && !document.querySelector('.net-overlay, .nick-overlay, .start-cinematic, .rank-overlay, .end-overlay, .promo-dialog') && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))); } catch (e) { return false; } }
+  function safe() { try { return !!(document.querySelector('.start-overlay') && !document.querySelector('.net-overlay, .nick-overlay, .start-cinematic, .rank-overlay, .end-overlay, .promo-dialog, .rp-player:not([hidden]), .rp-menu:not([hidden])') && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))); } catch (e) { return false; } }
   var busy = false;
   function check() {
     if (busy || document.visibilityState === 'hidden' || !safe()) return;
@@ -2561,6 +2561,7 @@ header.top .status { min-width: 0; overflow: hidden; }
     window.__nkVisitBattleEnd = function (r) { if (!bid) return; var o = { ev: 'bend', b: bid, r: String(r || '').slice(0, 8) }; bid = null; send(o); };
     addEventListener('pagehide', function () { try { window.__nkVisitBattleEnd('leave'); } catch (e) {} });
     window.__nkVisitShare = function () { send({ ev: 'share' }); }; /* 共有ボタンを押した回数（毎回） */
+    window.__nkVisitUi = function (t, i, pr) { send({ ev: 'ui', t: String(t || '').slice(0, 16), i: String(i == null ? '' : i).slice(0, 40), pr: Math.max(0, Math.round(Number(pr) || 0)) }); }; /* リプレイ機能の利用など（画面には何も出さない） */
     var done = false, t = null, EV = ['pointerdown', 'touchstart', 'keydown', 'scroll', 'wheel'];
     function fire() {
       if (done || document.visibilityState !== 'visible') return;
@@ -2577,7 +2578,7 @@ header.top .status { min-width: 0; overflow: hidden; }
   } catch (e) {}
 })();
 </script>
-<script defer src="../nk-deco.js?v=20261204012703" data-show=".start-overlay,.rank-overlay" data-pets=".start-overlay" data-hat=".start-title|.rank-head h2" data-rank=".rank-overlay" data-anchor=".start-title"></script>
+<script defer src="../nk-deco.js?v=20261215022951" data-hide=".rp-player:not([hidden]),.rp-menu:not([hidden])" data-show=".start-overlay,.rank-overlay" data-pets=".start-overlay" data-hat=".start-title|.rank-head h2" data-rank=".rank-overlay" data-anchor=".start-title"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -4530,6 +4531,7 @@ return __sealFn;})();
     pos = applyMove(pos, move);
     history.push(clonePosition(pos));
     kifu.push({ move, side, text });
+    rpOnMove(move, side);
     lastMove = move;
     selected = null;
     selectedDrop = null;
@@ -4822,6 +4824,7 @@ return __sealFn;})();
   function showStartScreen() {
     setTimeout(function () { try { window.__nkCheckUpdate && window.__nkCheckUpdate(); } catch (e) {} }, 1500);
     closeNet();
+    rpRec = null;
     inMatch = false;
     starting = false;
     stopEngine();
@@ -5379,6 +5382,7 @@ return __sealFn;})();
   }
 
   function mountStartOverlay() {
+    rpCss();
     document.querySelector(".start-overlay")?.remove();
     const el = document.createElement("div");
     el.className = "start-overlay";
@@ -5406,7 +5410,7 @@ return __sealFn;})();
         <button type="button" data-diff="serious">\u771F\u5263</button>
       </div>
       <div class="start-rank-box">
-        <button type="button" id="btn-rank" class="start-rank">\u30E9\u30F3\u30AD\u30F3\u30B0<span id="start-medals" class="start-medals"></span><small>\u307F\u3093\u306A\u306E\u4E0A\u4F4D\u30FB\u8A73\u3057\u304F\u306F\u30BF\u30C3\u30D7</small></button>
+        <div class="start-rank-row"><button type="button" id="btn-rank" class="start-rank">\u30E9\u30F3\u30AD\u30F3\u30B0<span id="start-medals" class="start-medals"></span><small>\u307F\u3093\u306A\u306E\u4E0A\u4F4D\u30FB\u8A73\u3057\u304F\u306F\u30BF\u30C3\u30D7</small></button><button type="button" id="btn-replay" class="start-replay">🎬 リプレイ</button></div>
         <ol id="start-rank-list" class="start-rank-list"><li class="empty">\u8AAD\u307F\u8FBC\u307F\u4E2D\u2026</li></ol>
         <p id="start-myrank" class="start-myrank"></p>
       </div>
@@ -5425,7 +5429,7 @@ return __sealFn;})();
       </div>
       <a class="start-transfer" id="btn-transfer" href="/transfer/?from=/shogi/game/">🔄 引き継ぎ<small>（機種変更・データ移行）</small></a>
       <a class="save-note dl-note" id="save-note" href="/transfer/?from=/shogi/game/"><b class="dl-h">⚠ 記録が消えることがあります：</b><span class="dl-li">・iPhoneのSafariで7日くらい遊ばなかったとき</span><span class="dl-li">・ブラウザの履歴やデータを消したとき</span><span class="dl-li">・プライベートモードで遊んだとき</span><span class="dl-p dl-home">📱 iPhoneは「ホーム画面に追加」して遊ぶと消えにくくなります</span><span class="dl-p">スマホを買い替える前に「引き継ぎ」ボタンで引き継ぎIDを発行してメモしてください（IDと数字だけで戻せます）。<span class="easy-link">かんたんな方法はこちら ›</span></span></a>
-      <p class="start-ver"><span id="visit-count"></span><span id="battle-count" hidden></span><span class="ver-pre" style="white-space:nowrap">バージョン <span id="app-version">2026-12-04 01:27:03</span></span></p>
+      <p class="start-ver"><span id="visit-count"></span><span id="battle-count" hidden></span><span class="ver-pre" style="white-space:nowrap">バージョン <span id="app-version">2026-12-15 02:29:51</span></span></p>
       <div class="start-foot">
         <button type="button" class="home-link start-home share-btn" data-share-btn data-share-title="7GET将棋" data-share-text="ブラウザゲーム「7GET将棋」 ほかのゲームもこちらから遊べます">共有</button>
         <label class="sound-toggle"><input type="checkbox" id="chk-sound" />\u97F3</label>
@@ -5444,6 +5448,7 @@ return __sealFn;})();
       }
     });
     bindMenuControls(el);
+    el.querySelector("#btn-replay")?.addEventListener("click", () => { unlock(); rpOpenMenu(); });
     el.querySelector("#btn-nick-save-start")?.addEventListener("click", () => {
       const inp = el.querySelector("#inp-nick");
       applyNickname(inp?.value ?? "");
@@ -5525,6 +5530,7 @@ return __sealFn;})();
     seriousAccumMs = 0;
     seriousRunAt = null;
     worker.postMessage({ type: "clear" });
+    rpStart(); // リプレイ: この対局の記録を開始（終局したら端末内に保存）
     document.querySelector(".end-overlay")?.remove();
     document.querySelector(".rank-overlay")?.remove();
     document.querySelector(".riichi-banner")?.remove();
@@ -5537,6 +5543,7 @@ return __sealFn;})();
   }
   function undo() {
     if (netMode) return;
+    const rpK0 = kifu.length;
     if (thinking) {
       stopEngine();
       searchId++;
@@ -5558,6 +5565,7 @@ return __sealFn;})();
     selectedDrop = null;
     legalTargets = [];
     animTrophy = null;
+    rpOnUndo(rpK0 - kifu.length);
     document.querySelector(".end-overlay")?.remove();
     render();
   }
@@ -5903,6 +5911,7 @@ return __sealFn;})();
       </div>
     </div>`;
     document.body.appendChild(overlay);
+    rpAttachEnd(overlay);
     overlay.querySelector("#btn-again").addEventListener("click", () => {
       if (netMode && netConn && netConn.open) requestNetRematch();
       else restartSameDifficulty();
@@ -5970,6 +5979,7 @@ return __sealFn;})();
   var pvpBcPending = false; // 対人戦 bc: host counts once when a net match ends in win/lose/draw (not disconnect)
   function render() {
     if (endState && pvpBcPending) { pvpBcPending = false; if (netMode && netRole !== "guest" && endState.reason !== "disconnect") { try { hitBattleCountOnly("pvp"); } catch (_) {} } }
+    if (endState) rpOnEnd(endState); // リプレイ: 終局したら記録を保存（同じ終局は1回だけ）
     if (endState && endState !== vlEndState) { vlEndState = endState; try { if (window.__nkVisitBattleEnd) window.__nkVisitBattleEnd(endState.humanWon === true ? 'win' : endState.humanWon === false ? 'lose' : 'draw'); } catch (_) {} }
     flipped = settings.humanSide === GOTE;
     const topSide = opposite(settings.humanSide);
@@ -6084,8 +6094,587 @@ return __sealFn;})();
     }
   }
 
-    var SHOGI_VERSION_LABEL = "2026-12-04 01:27:03";
-  var SHOGI_BUILD_TIME = 1796315223311;
+
+  /* ===== リプレイ（端末内 IndexedDB "shogi-replay"）— トリックハウスバトル／スペーストリックバトルと同じ使い方 =====
+   * 記録: 対局中の指し手（移動・打ち・成/不成）・待った（戻した手数）・時刻・終局（勝敗・理由）だけを記録し、
+   *       終局したら履歴として保存（最新3件。4件目で一番古いものを削除）。ベストプレイは7件まで（履歴からコピー・手動削除）。
+   * 再生: 初期局面から同じ applyMove() で1手ずつ再現し、対局と同じ盤・持ち駒・取得バーの描画関数で表示する。
+   *       各手の局面ハッシュも記録しておき、再現した局面と一致するか確かめる。
+   * ゲームの処理（COM・ネット対戦・ランキング・対局数・訪問ログの対戦・セーブデータ）には一切触れない。
+   * 文言は日本語で書き、ページの i18n（../i18n/*.js）が17言語に訳す。 */
+  var RP_J = {
+    btn: "\u{1F3AC} リプレイ", titleH: "\u{1F3AC} リプレイ",
+    desc: "リプレイはこの端末に保存されます（履歴は最新3件まで自動保存）",
+    tabH: "履歴（最大3件）", tabB: "ベストプレイ（最大7件）",
+    emptyH: "まだ履歴はありません。対戦が終わると自動で保存されます。",
+    emptyB: "ベストプレイはまだありません。履歴か対戦結果の画面から保存できます。",
+    play: "▶ 再生", toBest: "★ ベストに保存", inBest: "★ 保存済み", del: "削除", delQ: "本当に削除？",
+    full: "ベストプレイがいっぱいです（7件）。不要なものを削除してから保存してください。",
+    savedOk: "ベストプレイに保存しました", deleted: "削除しました",
+    noDb: "この端末（ブラウザ）ではリプレイを保存できません", loadNg: "リプレイを読み込めませんでした", saveNg: "リプレイを保存できませんでした",
+    pvp: "ネット対戦", win: "勝ち", lose: "負け", draw: "引き分け", cut: "切断",
+    back: "◀ 戻る", menu: "メニューへ",
+    q: "\u{1F3AC} リプレイを見ますか？", watch: "▶ リプレイを見る", saveBest: "★ ベストプレイに保存", saving: "リプレイを保存中…",
+    loading: "読み込み中…", exit: "✕ 終了", ended: "リプレイ終了", again: "↻ もう一度見る", list: "リプレイ一覧",
+    aPlay: "再生", aPause: "一時停止", aSpeed: "再生速度", aSeek: "再生位置", aPrev: "1手戻る", aNext: "1手進む",
+    moves: "手数", myTime: "自分の時間", start: "対局開始", undo: "待った（{0}手）", sente: "先手", gote: "後手"
+  };
+  const rpT = (k) => RP_J[k] || k;
+  /* ---- storage ---- */
+  const RP_DB = "shogi-replay", RP_HIST_MAX = 3, RP_BEST_MAX = 7;
+  let rpDbp = null;
+  function rpDb() {
+    if (rpDbp) return rpDbp;
+    rpDbp = new Promise((res, rej) => {
+      let r;
+      try { if (typeof indexedDB === "undefined" || !indexedDB) throw new Error("no indexedDB"); r = indexedDB.open(RP_DB, 1); } catch (e) { rej(e); return; }
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta", { keyPath: "id" }); if (!d.objectStoreNames.contains("data")) d.createObjectStore("data"); };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error || new Error("idb open failed"));
+      r.onblocked = () => rej(new Error("idb blocked"));
+    });
+    rpDbp.catch(() => { rpDbp = null; });
+    return rpDbp;
+  }
+  function rpRun(stores, mode, body) {
+    return rpDb().then((d) => new Promise((res, rej) => {
+      let t;
+      try { t = d.transaction(stores, mode); } catch (e) { rej(e); return; }
+      const box = {};
+      t.oncomplete = () => res(box.v);
+      t.onerror = () => rej(t.error || new Error("idb error"));
+      t.onabort = () => rej(t.error || new Error("idb abort"));
+      try { body(t, box); } catch (e) { try { t.abort(); } catch (_) {} rej(e); }
+    }));
+  }
+  const rpNewId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const RpStore = {
+    list() { return rpRun(["meta"], "readonly", (t, box) => { const q = t.objectStore("meta").getAll(); q.onsuccess = () => { box.v = (q.result || []).sort((a, b) => (b.at || 0) - (a.at || 0)); }; }); },
+    getData(id) { return rpRun(["data"], "readonly", (t, box) => { const q = t.objectStore("data").get(id); q.onsuccess = () => { box.v = q.result; }; }); },
+    getMeta(id) { return rpRun(["meta"], "readonly", (t, box) => { const q = t.objectStore("meta").get(id); q.onsuccess = () => { box.v = q.result; }; }); },
+    remove(id) { return rpRun(["meta", "data"], "readwrite", (t) => { t.objectStore("meta").delete(id); t.objectStore("data").delete(id); }); },
+    async trim() { const all = await RpStore.list(); for (const m of all.filter((x) => x.kind === "hist").slice(RP_HIST_MAX)) { try { await RpStore.remove(m.id); } catch (_) {} } },
+    async addHistory(meta, data) {
+      const id = rpNewId("h");
+      await rpRun(["meta", "data"], "readwrite", (t) => { t.objectStore("data").put(data, id); t.objectStore("meta").put({ ...meta, id, kind: "hist" }); });
+      await RpStore.trim();
+      return id;
+    },
+    /** 終局のあと「待った」で続けて、また終局したとき: 同じ履歴を上書き（消えていたら新しく追加） */
+    async replace(id, meta, data) {
+      const old = await RpStore.getMeta(id);
+      if (!old) return RpStore.addHistory(meta, data);
+      await rpRun(["meta", "data"], "readwrite", (t) => { t.objectStore("data").put(data, id); t.objectStore("meta").put({ ...meta, id, kind: "hist" }); });
+      return id;
+    },
+    async saveBest(id) {
+      const all = await RpStore.list();
+      const best = all.filter((m) => m.kind === "best");
+      const dup = best.find((m) => m.src === id);
+      if (dup) return { id: dup.id, dup: true };
+      if (best.length >= RP_BEST_MAX) { const e = new Error("full"); e.code = "full"; throw e; }
+      const meta = all.find((m) => m.id === id);
+      if (!meta) throw new Error("missing");
+      const data = await RpStore.getData(id);
+      if (data == null) throw new Error("missing data");
+      const nid = rpNewId("b");
+      await rpRun(["meta", "data"], "readwrite", (t) => { t.objectStore("data").put(data, nid); t.objectStore("meta").put({ ...meta, id: nid, kind: "best", src: id, savedAt: Date.now() }); });
+      return { id: nid, dup: false };
+    }
+  };
+  /* ---- recorder (newGame / finishAppliedMove / undo / render から呼ぶ。失敗してもゲームは止めない) ---- */
+  var rpRec = null;
+  function rpMv(m) { return { from: m.from == null ? null : m.from, to: m.to, piece: m.piece, promote: !!m.promote, drop: !!m.drop, captured: m.captured ? { kind: m.captured.kind, promoted: !!m.captured.promoted, side: m.captured.side } : null }; }
+  function rpNow() { return rpRec ? Math.max(0, Math.round(performance.now() - rpRec.t0)) : 0; }
+  function rpStart() {
+    try { rpRec = (typeof indexedDB === "undefined" || !indexedDB) ? null : { hs: settings.humanSide, mode: netMode ? "pvp" : settings.difficulty, at: Date.now(), t0: performance.now(), steps: [], end: null, saveP: null }; } catch (e) { rpRec = null; }
+  }
+  function rpOnMove(move, side) { if (!rpRec) return; try { rpRec.end = null; rpRec.steps.push({ k: "m", m: rpMv(move), s: side, t: rpNow(), h: computeHash(pos) }); } catch (e) {} }
+  function rpOnUndo(n) { if (!rpRec || !(n > 0)) return; try { rpRec.end = null; rpRec.steps.push({ k: "u", n, t: rpNow(), h: computeHash(pos) }); } catch (e) {} }
+  function rpOnEnd(es) {
+    if (!rpRec || !es || rpRec.end === es) return;
+    try {
+      const rec = rpRec;
+      rec.end = es;
+      const res = es.humanWon === true ? "win" : es.humanWon === false ? "lose" : es.reason === "disconnect" ? "cut" : "draw";
+      let my = 0; try { my = elapsedSeriousMs(); } catch (e) {}
+      const end = { title: String(es.title || ""), subtitle: String(es.subtitle || ""), reason: es.reason || "", humanWon: es.humanWon, winner: es.winner };
+      const data = JSON.stringify({ v: 1, hs: rec.hs, steps: rec.steps, end });
+      const meta = { v: 1, mode: rec.mode, hs: rec.hs, res, won: res === "win", reason: end.reason, sub: end.subtitle, moves: kifu.length, steps: rec.steps.length, myMs: my, durMs: rpNow(), at: Date.now(), startAt: rec.at, bytes: data.length };
+      const prevP = rec.saveP;
+      rec.saveP = (async () => {
+        let prevId = null;
+        if (prevP) { try { prevId = await prevP; } catch (e) {} }
+        return prevId ? RpStore.replace(prevId, meta, data) : RpStore.addHistory(meta, data);
+      })();
+      rec.saveP.catch(() => {});
+    } catch (e) {}
+  }
+  /* ---- visit log: リプレイ機能が使われた印だけ（ev=ui, t=replay_menu / replay_play / replay_best） ---- */
+  function rpVisit(t, i) { try { const item = String(i == null ? "" : i).replace(/[^A-Za-z0-9_@.-]/g, "").slice(0, 40); if (window.__nkVisitUi) window.__nkVisitUi(t, item, 0); } catch (_) {} }
+  const rpModeTag = (m) => (m ? String(m.mode || "").replace(/[^A-Za-z0-9_-]/g, "") : "");
+  /* ---- helpers ---- */
+  const rpPad = (n) => String(n).padStart(2, "0");
+  function rpDate(ms) { const d = new Date(ms); return d.getFullYear() + "/" + rpPad(d.getMonth() + 1) + "/" + rpPad(d.getDate()) + " " + rpPad(d.getHours()) + ":" + rpPad(d.getMinutes()); }
+  function rpEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function rpBtn(cls, text, fn) { const b = rpEl("button", cls, text); b.type = "button"; if (fn) b.addEventListener("click", (e) => { e.preventDefault(); fn(e); }); return b; }
+  function rpModeEls(m) {
+    if (!m) return [];
+    if (m.mode === "pvp") return [rpEl("span", "", rpT("pvp"))];
+    const s = rpEl("span", "rp-com"); s.append(rpEl("span", "rp-noi", "COM"), document.createTextNode(" "), rpEl("span", "", DIFF_LABEL[m.mode] || "")); s.querySelector(".rp-noi").setAttribute("data-nk-noi18n", "");
+    return [s];
+  }
+  function rpResText(m) { return rpT(m && m.res ? m.res : "lose"); }
+  function rpFit(e, min = 0.6) {
+    if (!e || !e.isConnected) return;
+    e.style.fontSize = "";
+    const base = parseFloat(getComputedStyle(e).fontSize) || 14;
+    let f = base;
+    for (let i = 0; i < 12 && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && f > base * min; i++) { f *= 0.92; e.style.fontSize = f.toFixed(1) + "px"; }
+  }
+  function rpFitAll(root) { if (root) root.querySelectorAll("[data-rp-fit]").forEach((e) => rpFit(e)); }
+  function rpFitSoon(root) { requestAnimationFrame(() => rpFitAll(root)); setTimeout(() => rpFitAll(root), 120); setTimeout(() => rpFitAll(root), 400); }
+  /** 棋譜の1手: 日本語は「▲7六歩成」、他の言語は言語に依らない表記「▲ 歩 77→76+」（駒は盤と同じ漢字） */
+  function rpMoveText(m, side) {
+    if (document.documentElement.lang === "ja") return moveToJa(m, side);
+    const sqn = (s) => String(9 - fileOf(s)) + String(9 - rankOf(s));
+    const pre = side === SENTE ? "\u25B2" : "\u25B3";
+    return pre + " " + PIECE_KANJI_SHORT[m.piece] + " " + (m.drop ? "*" + sqn(m.to) : sqn(m.from) + "\u2192" + sqn(m.to) + (m.promote ? "+" : ""));
+  }
+  const RP_CSS = `
+.start-rank-row{display:flex;gap:6px;width:100%;align-items:stretch}
+.start-overlay .start-rank-row > #btn-rank{flex:1 1 auto;min-width:0}
+.start-overlay .start-replay{flex:0 0 auto;min-height:40px;max-width:42%;padding:4px 10px;border-radius:8px;border:1.5px solid #e86a7a;background:linear-gradient(180deg,#4a1820,#2a0c12);color:#ffd6dc;font-weight:800;font-size:.92rem;line-height:1.15;font-family:inherit;letter-spacing:.04em;box-shadow:0 0 10px rgba(232,106,122,.3);cursor:pointer;white-space:nowrap;overflow:hidden}
+.start-overlay .start-replay:active{filter:brightness(1.12)}
+.rp-player{position:fixed;left:0;right:0;top:var(--app-top,0px);height:var(--app-h,100svh);z-index:280;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;padding:0 max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left));background:radial-gradient(ellipse at top,#4a3020 0%,#1a1008 70%),#1a1008;color:var(--washi)}
+.rp-player[hidden],.rp-menu[hidden]{display:none!important}
+.rp-player .rp-stage{flex:1 1 0;min-height:0;pointer-events:none;padding-top:3px}
+.rp-player .rp-stage .board{touch-action:auto}
+.rp-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(4px + env(safe-area-inset-top,0px)) 2px 4px;border-bottom:1px solid rgba(255,120,120,.35);min-height:32px;box-sizing:border-box}
+.rp-badge{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(200,20,30,.88);border:1.5px solid #ffd2d2;color:#fff;font:900 12px/1.1 system-ui,sans-serif;letter-spacing:.12em;box-shadow:0 0 10px rgba(255,40,60,.6)}
+.rp-badge i{width:8px;height:8px;border-radius:50%;background:#fff;animation:rpBlink 1s steps(2,start) infinite}
+@keyframes rpBlink{to{visibility:hidden}}
+.rp-info{flex:0 1 auto;min-width:0;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.45);color:#ffe9b0;font:700 12px/1.3 system-ui,sans-serif;text-align:right;overflow-wrap:anywhere}
+.rp-step{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:30px;padding:3px 4px;margin-top:3px;border-radius:8px;background:rgba(0,0,0,.35);border:1px solid rgba(201,162,39,.35);box-sizing:border-box}
+.rp-count{flex:0 0 auto;color:#f3e6c8;font:700 12px/1 ui-monospace,Menlo,monospace;white-space:nowrap}
+.rp-txt{flex:1 1 auto;min-width:0;color:#fff;font:800 14px/1.3 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere}
+.rp-txt .rp-mv{font-family:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.04em}
+.rp-txt .rp-ev{color:#ffd27a}
+.rp-txt .rp-res-w{color:#ffcf4a}.rp-txt .rp-res-l{color:#c9c3dc}
+.rp-bar{flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px));min-height:50px;box-sizing:border-box;touch-action:none}
+.rp-bar button{appearance:none;flex:0 0 auto;min-width:40px;height:38px;padding:0 8px;border-radius:10px;border:1.5px solid rgba(255,255,255,.7);background:rgba(90,58,16,.8);color:#fff;font:800 15px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.rp-bar button:active{filter:brightness(1.2)}
+.rp-bar .rp-exit{background:rgba(150,40,40,.8);font-size:13px;max-width:96px;overflow:hidden}
+.rp-seek{flex:1 1 auto;min-width:40px;accent-color:#e8c15a;height:28px;margin:0}
+.rp-done{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;background:rgba(0,0,0,.66)}
+.rp-done[hidden],.rp-loading[hidden]{display:none}
+.rp-done h3{margin:0;color:#fff;font:900 clamp(20px,6vw,28px)/1.2 system-ui,sans-serif;text-shadow:0 2px 8px #000;text-align:center}
+.rp-done .rp-d-res{color:#ffe08a;font:800 15px/1.4 system-ui,sans-serif;text-align:center;max-width:90%}
+.rp-done button{width:min(80%,280px);min-height:46px;padding:8px 12px;border-radius:12px;border:2px solid rgba(255,255,255,.8);background:#5a3a10;color:#ffe08a;font:800 16px/1.2 system-ui,sans-serif;cursor:pointer;white-space:normal;overflow:hidden}
+.rp-done button.rp-d-again{background:#c9a227;color:#2a1a04}
+.rp-loading{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;color:#ffe08a;font:800 18px system-ui,sans-serif;background:rgba(12,8,18,.88);text-align:center;padding:16px}
+@media (orientation: landscape) and (max-height: 560px){
+ .rp-player .rp-stage{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:auto auto 1fr auto auto;column-gap:8px;row-gap:4px}
+ .rp-player .rp-stage>[data-rp=tt]{grid-column:1;grid-row:1}.rp-player .rp-stage>[data-rp=ht]{grid-column:1;grid-row:2}
+ .rp-player .rp-stage>[data-rp=bw]{grid-column:2;grid-row:1/6;min-height:0;width:auto}
+ .rp-player .rp-stage>[data-rp=hb]{grid-column:3;grid-row:4}.rp-player .rp-stage>[data-rp=tb]{grid-column:3;grid-row:5}
+}
+.rp-menu{position:fixed;left:0;right:0;top:var(--app-top,0px);height:var(--app-h,100svh);z-index:270;display:flex;flex-direction:column;align-items:center;gap:6px;box-sizing:border-box;padding:max(8px,env(safe-area-inset-top,0px)) 10px max(8px,env(safe-area-inset-bottom,0px));background:radial-gradient(ellipse 80% 46% at 50% -8%,rgba(255,200,70,.18),transparent 58%),rgba(10,6,3,.97);color:var(--washi)}
+.rp-menu > .rp-m-back{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top,0px));z-index:2;min-height:34px;padding:4px 10px;border-radius:8px;border:1px solid var(--gold);background:linear-gradient(180deg,#3d2a18,#2a1c10);color:#ffe8b0;font-weight:700;font-size:13px;line-height:1.2;font-family:inherit;cursor:pointer;max-width:80px;overflow:hidden;white-space:nowrap}
+.rp-menu .rp-m-title{margin:2px 0 0;font-size:clamp(1.05rem,3dvh,1.5rem);line-height:34px;color:#ffe08a;text-align:center;flex:0 0 auto;padding:0 86px;max-width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden;letter-spacing:.08em}
+.rp-menu .rp-m-desc{margin:0;max-width:460px;width:100%;font-size:clamp(0.66rem,1.7dvh,0.82rem);line-height:1.35;color:#cbb896;text-align:center;flex:0 0 auto;overflow-wrap:anywhere}
+.rp-menu .rp-tabs{display:flex;gap:6px;width:100%;max-width:460px;flex:0 0 auto}
+.rp-menu .rp-tab{appearance:none;flex:1 1 0;min-width:0;min-height:38px;padding:6px 4px;border-radius:10px;border:1.5px solid rgba(232,193,90,.55);background:rgba(40,28,12,.7);color:#e8d9b8;font:800 13px/1.2 system-ui,sans-serif;white-space:normal;overflow:hidden;cursor:pointer}
+.rp-menu .rp-tab.active{background:linear-gradient(180deg,#5a3a10,#3a2408);color:#ffe08a;border-color:#e8c15a;box-shadow:0 0 10px rgba(232,193,90,.35)}
+.rp-menu .rp-msg{margin:0;width:100%;max-width:460px;box-sizing:border-box;padding:6px 10px;border-radius:10px;background:rgba(40,60,30,.9);border:1px solid rgba(160,230,140,.6);color:#fff;font:700 13px/1.4 system-ui,sans-serif;text-align:center;flex:0 0 auto}
+.rp-menu .rp-msg.ng{background:rgba(110,25,25,.92);border-color:#ff9a9a}
+.rp-menu .rp-msg[hidden]{display:none}
+.rp-menu .rp-scroll{flex:1 1 auto;min-height:0;width:100%;max-width:460px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:2px 0 6px}
+.rp-menu .rp-foot{flex:0 0 auto;width:100%;max-width:280px}
+.rp-menu .rp-foot button{width:100%;min-height:40px;border-radius:10px;border:1px solid var(--gold);background:linear-gradient(180deg,#3d2a18,#2a1c10);color:#ffe8b0;font-weight:700;font-size:15px;line-height:1.2;font-family:inherit;cursor:pointer}
+.rp-list{display:flex;flex-direction:column;gap:8px}
+.rp-empty{margin:0;color:#e0d2b4;font:600 14px/1.6 system-ui,sans-serif;text-align:center;padding:24px 8px;opacity:.9}
+.rp-item{border-radius:12px;padding:8px 10px;background:linear-gradient(180deg,rgba(61,42,24,.95),rgba(30,20,10,.95));border:1.5px solid rgba(201,162,39,.45);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.rp-item.best{border-color:rgba(255,210,90,.9);background:linear-gradient(180deg,rgba(92,58,18,.95),rgba(40,26,10,.95))}
+.rp-it-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.rp-res{flex:0 0 auto;padding:2px 8px;border-radius:999px;font:900 12px/1.3 system-ui,sans-serif}
+.rp-res.win{background:#ffcf4a;color:#3a2600}.rp-res.lose{background:#5d5670;color:#fff}.rp-res.draw,.rp-res.cut{background:#4a6a7a;color:#fff}
+.rp-mode{font:800 14px/1.3 system-ui,sans-serif;min-width:0;overflow-wrap:anywhere}
+.rp-date{margin-left:auto;font:600 12px/1.3 ui-monospace,Menlo,monospace;color:#d8c8a8}
+.rp-it-stats{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font:700 12px/1.4 system-ui,sans-serif;color:#efe4cc}
+.rp-it-btns{display:flex;gap:6px;margin-top:6px}
+.rp-it-btns button{appearance:none;flex:1 1 0;min-width:0;min-height:38px;padding:4px 4px;border-radius:9px;border:1.5px solid rgba(255,255,255,.75);background:#3f6b2a;color:#fff;font:800 13px/1.15 system-ui,sans-serif;cursor:pointer;white-space:normal;overflow:hidden}
+.rp-it-btns .rp-b-best{background:#a8761c}.rp-it-btns .rp-b-best:disabled{background:#5a5030;opacity:.85;cursor:default}
+.rp-it-btns .rp-b-del{background:#7a2a2a;flex:0.8 1 0}.rp-it-btns .rp-b-del.ask{background:#d23a3a}
+.end-card .rp-end{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;width:min(100%,320px);box-sizing:border-box;margin:6px auto 8px;padding:8px 10px;border-radius:12px;background:rgba(30,22,40,.88);border:1.5px solid rgba(232,193,90,.6)}
+.rp-end-q{color:#fff;font:800 14px/1.3 system-ui,sans-serif;text-align:center}
+.rp-end-btns{display:flex;gap:6px;width:100%}
+.rp-end-btns button{appearance:none;flex:1 1 0;min-width:0;min-height:40px;padding:4px 6px;border-radius:10px;border:1.5px solid rgba(255,255,255,.8);background:#3f6b2a;color:#fff;font:800 13px/1.15 system-ui,sans-serif;cursor:pointer;white-space:normal;overflow:hidden;letter-spacing:0}
+.rp-end-btns .rp-end-best{background:#a8761c}
+.rp-end-btns button:disabled{opacity:.55;cursor:default}
+.rp-end-msg{color:#ffe9a8;font:700 12px/1.35 system-ui,sans-serif;text-align:center}
+.rp-end-msg.ng{color:#ffb3b3}.rp-end-msg[hidden],.rp-end [hidden]{display:none}
+@media (max-height:700px){.end-card .rp-end{padding:5px 8px;gap:4px;margin:4px auto 6px}.rp-end-btns button{min-height:36px}.rp-end-q{font-size:13px}}
+`;
+  let rpCssDone = false;
+  function rpCss() { if (rpCssDone) return; rpCssDone = true; const s = document.createElement("style"); s.id = "rp-style"; s.textContent = RP_CSS; document.head.appendChild(s); }
+  /* ---- player ---- */
+  const RP = { el: null, data: null, meta: null, frames: null, idx: 0, playing: false, speed: 1, timer: 0, from: "menu", bad: 0, anim: false };
+  const rpIsOpen = () => !!(RP.el && !RP.el.hidden);
+  function rpBuildPlayer() {
+    if (RP.el) return;
+    rpCss();
+    const el = rpEl("div", "rp-player"); el.hidden = true;
+    const head = rpEl("div", "rp-head");
+    const badge = rpEl("div", "rp-badge"); badge.setAttribute("data-nk-noi18n", ""); badge.append(rpEl("i"), document.createTextNode("REPLAY"));
+    const info = rpEl("div", "rp-info");
+    head.append(badge, info);
+    const stage = rpEl("div", "stage rp-stage");
+    const mk = (k, cls) => { const d = rpEl("div", cls); d.setAttribute("data-rp", k); return d; };
+    const tt = mk("tt", "trophy-bar"), ht = mk("ht", "hand"), bw = mk("bw", "board-wrap"), hb = mk("hb", "hand"), tb = mk("tb", "trophy-bar you");
+    const board = rpEl("div", "board"); bw.append(board);
+    stage.append(tt, ht, bw, hb, tb);
+    const step = rpEl("div", "rp-step");
+    const count = rpEl("span", "rp-count"); count.setAttribute("data-nk-noi18n", "");
+    const txt = rpEl("div", "rp-txt");
+    step.append(count, txt);
+    const bar = rpEl("div", "rp-bar");
+    const bPrev = rpBtn("rp-prev", "\u25C1", () => { rpPlay(false); rpGo(RP.idx - 1, false); });
+    const bPlay = rpBtn("rp-play", "\u23F8", () => rpPlay(!RP.playing));
+    const bNext = rpBtn("rp-next", "\u25B7", () => { rpPlay(false); rpGo(RP.idx + 1, true); });
+    const bSpeed = rpBtn("rp-speed", "1x", () => { RP.speed = RP.speed === 1 ? 2 : RP.speed === 2 ? 4 : 1; bSpeed.textContent = RP.speed + "x"; if (RP.playing) rpSched(); });
+    [bPrev, bPlay, bNext, bSpeed].forEach((b) => b.setAttribute("data-nk-noi18n", ""));
+    bPrev.setAttribute("aria-label", rpT("aPrev")); bNext.setAttribute("aria-label", rpT("aNext")); bSpeed.setAttribute("aria-label", rpT("aSpeed"));
+    const seek = rpEl("input", "rp-seek"); seek.type = "range"; seek.min = "0"; seek.max = "0"; seek.step = "1"; seek.value = "0";
+    seek.setAttribute("aria-label", rpT("aSeek"));
+    seek.addEventListener("input", () => { if (!RP.frames) return; rpPlay(false); rpGo(Number(seek.value) || 0, false); });
+    const bExit = rpBtn("rp-exit", rpT("exit"), () => rpClose(RP.from === "end" ? "title" : "menu"));
+    bExit.setAttribute("aria-label", rpT("exit")); bExit.setAttribute("data-rp-fit", "");
+    bar.append(bPrev, bPlay, bNext, bSpeed, seek, bExit);
+    const done = rpEl("div", "rp-done"); done.hidden = true;
+    const dH = rpEl("h3", "", rpT("ended"));
+    const dRes = rpEl("div", "rp-d-res");
+    const bAgain = rpBtn("rp-d-again", rpT("again"), () => { done.hidden = true; rpGo(0, false); rpPlay(true); });
+    const bList = rpBtn("rp-d-list", rpT("list"), () => rpClose("menu"));
+    const bMenu = rpBtn("rp-d-menu", rpT("menu"), () => rpClose("title"));
+    [bAgain, bList, bMenu].forEach((b) => b.setAttribute("data-rp-fit", ""));
+    done.append(dH, dRes, bAgain, bList, bMenu);
+    const loading = rpEl("div", "rp-loading", rpT("loading")); loading.hidden = true;
+    el.append(head, stage, step, bar, done, loading);
+    document.body.appendChild(el);
+    Object.assign(RP, { el, info, tt, ht, bw, hb, tb, board, count, txt, bPrev, bPlay, bNext, bSpeed, seek, bExit, done, dRes, loading });
+    const fit = () => { if (!rpIsOpen()) return; const s = Math.max(120, Math.floor(Math.min(bw.clientWidth, bw.clientHeight) - 4)); board.style.width = s + "px"; board.style.height = s + "px"; };
+    RP.fitBoard = fit;
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(bw);
+    window.addEventListener("resize", () => { if (rpIsOpen()) { fit(); clearTimeout(RP._ft); RP._ft = setTimeout(() => { rpFitAll(RP.el); }, 120); } });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && RP.playing) rpPlay(false); });
+    document.addEventListener("keydown", (e) => {
+      if (!rpIsOpen() || !RP.frames || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target !== seek)) return;
+      if (e.key === "ArrowLeft") { e.preventDefault(); rpPlay(false); rpGo(RP.idx - 1, false); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); rpPlay(false); rpGo(RP.idx + 1, true); }
+      else if (e.key === " ") { e.preventDefault(); rpPlay(!RP.playing); }
+      else if (e.key === "Escape") { e.preventDefault(); rpClose(RP.from === "end" ? "title" : "menu"); }
+    });
+  }
+  /** 記録から各手の局面を作る（初期局面 → applyMove。待ったは戻した手数ぶん前の局面へ）。h（局面ハッシュ）で再現の一致を確認 */
+  function rpFrames(d) {
+    let p = initialPosition();
+    const stack = [p], kf = [];
+    const frames = [{ pos: p, kifu: [], last: null, st: null, gained: null }];
+    let bad = 0;
+    for (const st of d.steps || []) {
+      if (st.k === "m") {
+        const side = p.sideToMove, before = p.trophies[side];
+        p = applyMove(p, st.m);
+        stack.push(p); kf.push({ move: st.m, side: st.s != null ? st.s : side, text: "" });
+        if (st.h != null && computeHash(p) !== st.h) bad++;
+        const gained = p.trophies[side] > before ? { side, index: p.trophies[side] - 1 } : null;
+        frames.push({ pos: p, kifu: kf.slice(), last: st.m, st, gained });
+      } else if (st.k === "u") {
+        for (let i = 0; i < st.n && stack.length > 1; i++) { stack.pop(); kf.pop(); }
+        p = stack[stack.length - 1];
+        if (st.h != null && computeHash(p) !== st.h) bad++;
+        frames.push({ pos: p, kifu: kf.slice(), last: kf.length ? kf[kf.length - 1].move : null, st, gained: null });
+      }
+    }
+    return { frames, bad };
+  }
+  /** 1コマ描く: 対局と同じ renderBoard / renderHand / renderTrophyBar を、記録の局面に一時的に差し替えて呼ぶ（すぐ元に戻す） */
+  function rpDraw() {
+    const f = RP.frames[RP.idx];
+    const lastF = RP.idx === RP.frames.length - 1;
+    const hs = RP.data.hs === GOTE ? GOTE : SENTE;
+    const sv = { pos, kifu, lastMove, selected, selectedDrop, legalTargets, endState, holdLastTrophy, animTrophy, flipped, hs: settings.humanSide };
+    try {
+      pos = f.pos; kifu = f.kifu; lastMove = f.last; selected = null; selectedDrop = null; legalTargets = [];
+      endState = lastF && RP.data.end ? RP.data.end : null; holdLastTrophy = false; animTrophy = RP.anim ? f.gained : null;
+      settings.humanSide = hs; flipped = hs === GOTE;
+      renderBoard(RP.board);
+      renderHand(opposite(hs), RP.ht); renderHand(hs, RP.hb);
+      renderTrophyBar(opposite(hs), RP.tt, false); renderTrophyBar(hs, RP.tb, true);
+    } catch (e) { console.warn("replay draw error", e); }
+    finally {
+      pos = sv.pos; kifu = sv.kifu; lastMove = sv.lastMove; selected = sv.selected; selectedDrop = sv.selectedDrop; legalTargets = sv.legalTargets;
+      endState = sv.endState; holdLastTrophy = sv.holdLastTrophy; animTrophy = sv.animTrophy; flipped = sv.flipped; settings.humanSide = sv.hs;
+    }
+    RP.bw.setAttribute("data-rp", "bw"); RP.tt.setAttribute("data-rp", "tt"); RP.tb.setAttribute("data-rp", "tb");
+    // step text
+    const n = RP.frames.length - 1;
+    RP.count.textContent = RP.idx + " / " + n;
+    const parts = [];
+    if (!f.st) parts.push(rpEl("span", "rp-ev", rpT("start")));
+    else if (f.st.k === "m") { const mv = rpEl("span", "rp-mv", rpMoveText(f.st.m, f.st.s)); mv.setAttribute("data-nk-noi18n", ""); parts.push(mv); }
+    else if (f.st.k === "u") { const a = rpEl("span", "rp-ev", "\u21A9 "); a.setAttribute("data-nk-noi18n", ""); parts.push(a, rpEl("span", "rp-ev", rpT("undo").replace("{0}", String(f.st.n)))); }
+    if (lastF && RP.data.end) {
+      const e = RP.data.end;
+      if (parts.length) parts.push(rpEl("br"));
+      parts.push(rpEl("span", e.humanWon === true ? "rp-res-w" : "rp-res-l", e.title || rpResText(RP.meta)));
+      if (e.subtitle) { const dash = rpEl("span", "", " \u2014 "); dash.setAttribute("data-nk-noi18n", ""); parts.push(dash, rpEl("span", "", e.subtitle)); }
+    }
+    RP.txt.replaceChildren(...parts);
+    RP.seek.max = String(n); RP.seek.value = String(RP.idx);
+    RP.anim = false;
+    RP.fitBoard && RP.fitBoard();
+  }
+  function rpGo(i, anim) {
+    if (!RP.frames) return;
+    i = Math.max(0, Math.min(RP.frames.length - 1, i));
+    RP.done.hidden = true;
+    RP.anim = !!anim && i === RP.idx + 1;
+    RP.idx = i;
+    rpDraw();
+  }
+  function rpSched() {
+    clearTimeout(RP.timer); RP.timer = 0;
+    if (!RP.playing || !RP.frames) return;
+    RP.timer = setTimeout(() => {
+      RP.timer = 0;
+      if (!RP.playing || !rpIsOpen()) return;
+      if (RP.idx >= RP.frames.length - 1) { rpFinish(); return; }
+      rpGo(RP.idx + 1, true);
+      if (RP.idx >= RP.frames.length - 1) { RP.timer = setTimeout(rpFinish, Math.round(1200 / RP.speed)); return; }
+      rpSched();
+    }, Math.round(1000 / RP.speed));
+  }
+  function rpPlay(on) {
+    if (!RP.frames) return;
+    if (on && RP.idx >= RP.frames.length - 1) rpGo(0, false);
+    RP.playing = !!on;
+    RP.done.hidden = true;
+    RP.bPlay.textContent = RP.playing ? "\u23F8" : "\u25B6";
+    RP.bPlay.setAttribute("aria-label", rpT(RP.playing ? "aPause" : "aPlay"));
+    rpSched();
+  }
+  function rpFinish() {
+    RP.playing = false; clearTimeout(RP.timer); RP.timer = 0;
+    RP.bPlay.textContent = "\u25B6"; RP.bPlay.setAttribute("aria-label", rpT("aPlay"));
+    const e = RP.data && RP.data.end;
+    const ch = [];
+    if (e) { ch.push(rpEl("span", "", e.title || "")); if (e.subtitle) { const d = rpEl("span", "", " \u2014 "); d.setAttribute("data-nk-noi18n", ""); ch.push(d, rpEl("span", "", e.subtitle)); } }
+    RP.dRes.replaceChildren(...ch);
+    RP.done.hidden = false; rpFitSoon(RP.done);
+  }
+  function rpStop() { RP.playing = false; clearTimeout(RP.timer); RP.timer = 0; RP.frames = null; RP.data = null; RP.meta = null; RP.idx = 0; }
+  function rpClose(to) {
+    rpStop();
+    if (RP.el) RP.el.hidden = true;
+    if (to === "menu") rpOpenMenu(undefined, true);
+    else rpCloseMenu();
+  }
+  async function rpOpen(id, from = "menu") {
+    rpBuildPlayer();
+    rpStop();
+    RP.from = from;
+    RP.done.hidden = true;
+    RP.loading.textContent = rpT("loading"); RP.loading.hidden = false;
+    RP.info.replaceChildren(); RP.txt.replaceChildren(); RP.count.textContent = "";
+    RP.speed = 1; RP.bSpeed.textContent = "1x";
+    RP.el.hidden = false;
+    if (M.el) M.el.hidden = true;
+    try {
+      const [meta, raw] = await Promise.all([RpStore.getMeta(id), RpStore.getData(id)]);
+      if (!meta || raw == null) throw new Error("missing");
+      const data = JSON.parse(String(raw));
+      if (!data || !Array.isArray(data.steps)) throw new Error("bad replay");
+      const fr = rpFrames(data);
+      if (!rpIsOpen()) return;
+      RP.meta = meta; RP.data = data; RP.frames = fr.frames; RP.bad = fr.bad; RP.idx = 0;
+      const side = rpEl("span", "", rpT(data.hs === GOTE ? "gote" : "sente"));
+      const res = rpEl("span", "", rpResText(meta));
+      const sep = () => { const s = rpEl("span", "", " \u00B7 "); s.setAttribute("data-nk-noi18n", ""); return s; };
+      RP.info.replaceChildren(...rpModeEls(meta), sep(), side, sep(), res);
+      RP.loading.hidden = true;
+      rpDraw();
+      rpFit(RP.bExit);
+      setTimeout(() => { if (rpIsOpen() && RP.frames && RP.idx === 0 && !RP.playing) rpPlay(true); }, 500);
+      RP.bPlay.textContent = "\u25B6";
+      rpVisit("replay_play", [from === "end" ? "end" : "menu", meta.kind === "best" ? "best" : "hist", rpModeTag(meta)].join("@"));
+    } catch (e) {
+      console.warn("replay load failed", e);
+      RP.loading.textContent = rpT("loadNg");
+      setTimeout(() => { if (rpIsOpen() && !RP.frames) rpClose(from === "end" ? "title" : "menu"); }, 1800);
+    }
+  }
+  /* ---- replay menu (list) ---- */
+  const M = { el: null, tab: "hist", msgT: 0 };
+  function rpBuildMenu() {
+    if (M.el) return M.el;
+    rpCss();
+    const s = rpEl("div", "rp-menu"); s.hidden = true;
+    const back = rpBtn("rp-m-back", rpT("back"), () => rpCloseMenu());
+    back.setAttribute("data-rp-fit", "");
+    const h2 = rpEl("h2", "rp-m-title", rpT("titleH"));
+    const desc = rpEl("p", "rp-m-desc", rpT("desc"));
+    const tabs = rpEl("div", "rp-tabs"); tabs.setAttribute("role", "tablist");
+    for (const k of ["hist", "best"]) {
+      const b = rpBtn("rp-tab" + (k === "hist" ? " active" : ""), rpT(k === "hist" ? "tabH" : "tabB"), () => { M.tab = k; rpRenderMenu(); });
+      b.dataset.rpTab = k; b.setAttribute("role", "tab"); b.setAttribute("data-rp-fit", "");
+      tabs.append(b);
+    }
+    const msg = rpEl("p", "rp-msg"); msg.setAttribute("role", "status"); msg.setAttribute("aria-live", "polite"); msg.hidden = true;
+    const sc = rpEl("div", "rp-scroll"); sc.append(rpEl("div", "rp-list"));
+    const foot = rpEl("div", "rp-foot"); foot.append(rpBtn("rp-m-menu", rpT("menu"), () => rpCloseMenu()));
+    s.append(back, h2, desc, tabs, msg, sc, foot);
+    document.body.appendChild(s);
+    M.el = s;
+    window.addEventListener("resize", () => { if (!s.hidden) { clearTimeout(M._ft); M._ft = setTimeout(() => rpFitAll(s), 120); } });
+    return s;
+  }
+  function rpMenuMsg(text, ng = false) {
+    const m = M.el.querySelector(".rp-msg");
+    clearTimeout(M.msgT);
+    if (!text) { m.hidden = true; return; }
+    m.textContent = text; m.hidden = false; m.classList.toggle("ng", !!ng);
+    M.msgT = setTimeout(() => { m.hidden = true; }, ng ? 6000 : 3000);
+  }
+  function rpCard(m, bestSrc) {
+    const best = m.kind === "best";
+    const c = rpEl("div", "rp-item" + (best ? " best" : ""));
+    const top = rpEl("div", "rp-it-top");
+    const mode = rpEl("span", "rp-mode"); mode.append(...rpModeEls(m));
+    const dt = rpEl("span", "rp-date", rpDate(m.at || 0)); dt.setAttribute("data-nk-noi18n", "");
+    top.append(rpEl("span", "rp-res " + (m.res || "lose"), rpResText(m)), mode, dt);
+    const st = rpEl("div", "rp-it-stats");
+    st.append(rpEl("span", "", rpT(m.hs === GOTE ? "gote" : "sente")));
+    const mv = rpEl("span", ""); const mvn = rpEl("span", "", " " + (m.moves || 0)); mvn.setAttribute("data-nk-noi18n", ""); mv.append(rpEl("span", "", rpT("moves")), mvn); st.append(mv);
+    if (Number.isFinite(m.myMs) && m.myMs > 0) { const tm = rpEl("span", ""); const tv = rpEl("span", "", formatMs(m.myMs)); const sp = rpEl("span", "", " "); sp.setAttribute("data-nk-noi18n", ""); const ic = rpEl("span", "", "\u23F1 "); ic.setAttribute("data-nk-noi18n", ""); tm.append(ic, rpEl("span", "", rpT("myTime")), sp, tv); st.append(tm); }
+    if (m.sub) st.append(rpEl("span", "rp-sub", m.sub));
+    const bs = rpEl("div", "rp-it-btns");
+    const bp = rpBtn("rp-b-play", rpT("play"), () => rpOpen(m.id, "menu"));
+    bp.setAttribute("data-rp-fit", "");
+    bs.append(bp);
+    if (!best) {
+      const saved = bestSrc.has(m.id);
+      const b = rpBtn("rp-b-best", rpT(saved ? "inBest" : "toBest"), async () => {
+        b.disabled = true;
+        try { const r = await RpStore.saveBest(m.id); if (!(r && r.dup)) rpVisit("replay_best", ["menu", rpModeTag(m)].join("@")); rpMenuMsg(rpT("savedOk")); await rpRenderMenu(); }
+        catch (e) { b.disabled = false; rpMenuMsg(rpT(e && e.code === "full" ? "full" : "saveNg"), true); }
+      });
+      b.disabled = saved;
+      b.setAttribute("data-rp-fit", "");
+      bs.append(b);
+    }
+    const d = rpBtn("rp-b-del", rpT("del"), async () => {
+      if (!d.classList.contains("ask")) { d.classList.add("ask"); d.textContent = rpT("delQ"); rpFitSoon(bs); setTimeout(() => { if (d.isConnected && !d.disabled) { d.classList.remove("ask"); d.textContent = rpT("del"); rpFitSoon(bs); } }, 3000); return; }
+      d.disabled = true;
+      try { await RpStore.remove(m.id); rpMenuMsg(rpT("deleted")); } catch (_) { rpMenuMsg(rpT("saveNg"), true); }
+      await rpRenderMenu();
+    });
+    d.setAttribute("data-rp-fit", "");
+    bs.append(d);
+    c.dataset.id = m.id;
+    c.append(top, st, bs);
+    return c;
+  }
+  async function rpRenderMenu() {
+    const s = M.el; if (!s) return;
+    s.querySelectorAll("[data-rp-tab]").forEach((b) => { const on = b.dataset.rpTab === M.tab; b.classList.toggle("active", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+    const list = s.querySelector(".rp-list");
+    let all;
+    try { all = await RpStore.list(); }
+    catch (_) { list.replaceChildren(rpEl("p", "rp-empty", rpT("noDb"))); rpFitSoon(s); return; }
+    const bestSrc = new Set(all.filter((m) => m.kind === "best" && m.src).map((m) => m.src));
+    const items = all.filter((m) => m.kind === M.tab);
+    list.replaceChildren(...(items.length ? items.map((m) => rpCard(m, bestSrc)) : [rpEl("p", "rp-empty", rpT(M.tab === "hist" ? "emptyH" : "emptyB"))]));
+    rpFitSoon(s);
+  }
+  function rpOpenMenu(tab, fromPlayer = false) {
+    rpBuildMenu();
+    if (tab) M.tab = tab;
+    rpMenuMsg("");
+    M.el.hidden = false;
+    if (!fromPlayer) rpVisit("replay_menu", M.tab === "best" ? "best" : "hist"); // 再生画面から一覧へ戻ったときは数えない
+    rpRenderMenu();
+  }
+  function rpCloseMenu() { if (M.el) M.el.hidden = true; }
+  /* ---- 対局結果のカードに「リプレイを見ますか？ ▶見る / ★ベストに保存」 ---- */
+  function rpAttachEnd(overlay) {
+    try {
+      if (!overlay || !rpRec || !rpRec.saveP) return;
+      rpCss();
+      const card = overlay.querySelector(".end-card"); if (!card) return;
+      card.querySelectorAll(".rp-end").forEach((n) => n.remove());
+      const savedP = rpRec.saveP;
+      const box = rpEl("div", "rp-end");
+      const q = rpEl("div", "rp-end-q", rpT("q"));
+      const row = rpEl("div", "rp-end-btns");
+      const msg = rpEl("div", "rp-end-msg", rpT("saving"));
+      let id = null;
+      const bW = rpBtn("rp-end-watch", rpT("watch"), () => { if (!id) return; showStartScreen(); rpOpen(id, "end"); });
+      const bB = rpBtn("rp-end-best", rpT("saveBest"), async () => {
+        if (!id) return;
+        bB.disabled = true;
+        try {
+          const r = await RpStore.saveBest(id);
+          if (!(r && r.dup)) { let bm = null; try { bm = await RpStore.getMeta(id); } catch (_) {} rpVisit("replay_best", ["end", rpModeTag(bm)].join("@")); }
+          msg.textContent = rpT("savedOk"); msg.classList.remove("ng"); msg.hidden = false; bB.textContent = rpT("inBest");
+        } catch (e) { bB.disabled = false; msg.textContent = rpT(e && e.code === "full" ? "full" : "saveNg"); msg.classList.add("ng"); msg.hidden = false; }
+        rpFitSoon(box);
+      });
+      bW.disabled = true; bB.disabled = true;
+      bW.setAttribute("data-rp-fit", ""); bB.setAttribute("data-rp-fit", "");
+      row.append(bW, bB);
+      box.append(q, row, msg);
+      const btns = card.querySelector(".btns");
+      if (btns) card.insertBefore(box, btns); else card.appendChild(box);
+      rpFitSoon(box);
+      Promise.resolve(savedP).then(async (sid) => {
+        if (!box.isConnected) return;
+        id = sid;
+        bW.disabled = false; bB.disabled = false;
+        msg.hidden = true;
+        try { const all = await RpStore.list(); if (all.some((m) => m.kind === "best" && m.src === sid)) { bB.disabled = true; bB.textContent = rpT("inBest"); } } catch (_) {}
+        rpFitSoon(box);
+      }).catch(() => {
+        if (!box.isConnected) return;
+        q.hidden = true; row.hidden = true;
+        msg.textContent = rpT("saveNg"); msg.classList.add("ng"); msg.hidden = false;
+      });
+    } catch (e) {}
+  }
+  window.__sgReplay = {
+    Store: RpStore, J: RP_J, open: rpOpen, openMenu: rpOpenMenu, frames: rpFrames,
+    state: () => ({ idx: RP.idx, n: RP.frames ? RP.frames.length - 1 : 0, playing: RP.playing, speed: RP.speed, bad: RP.bad, open: rpIsOpen(), done: RP.el ? !RP.done.hidden : false, meta: RP.meta, hash: RP.frames ? computeHash(RP.frames[RP.idx].pos) : null }),
+    go: (i) => { rpPlay(false); rpGo(i, false); }
+  };
+  if (/[?&]debug=1\b/.test(location.search)) {
+    window.__sgDbg = {
+      st: () => ({ hash: computeHash(pos), plies: kifu.length, end: endState, side: pos.sideToMove, hs: settings.humanSide, thinking, inMatch, cinematic, trophies: pos.trophies.slice(), diff: settings.difficulty }),
+      legal: () => (isHumanTurn() ? generateLegalMoves(pos) : []),
+      board: () => pos.board,
+      commit: (m) => { if (isHumanTurn()) commitMove(m); },
+      undo: () => undo(), resign: () => resign(), menu: () => showStartScreen(),
+      setDiff: (d) => { settings.difficulty = d; }, setSide: (s) => { settings.humanSide = s; },
+      rec: () => rpRec,
+      safeLegal: () => (isHumanTurn() ? generateLegalMoves(pos).filter((m) => { const nx = applyMove(pos, m); return !generateLegalMoves(nx).some((om) => om.captured && (om.captured.kind === "K" || countsAsTrophy(om.captured))); }) : []),
+      netSim: () => { const H = {}; const conn = { open: true, peer: "sim", on: (e, f) => { H[e] = f; if (e === "data") conn._h = f; }, send: () => {}, close: () => {} }; netRole = "host"; netRoom = "000000"; wireNetConn(conn); beginNetMatch(); return true; },
+      netRecv: (msg) => { const c = netConn; if (c && c._h) c._h(msg); },
+      netLegalOpp: () => (netMode && pos.sideToMove !== settings.humanSide && !endState ? generateLegalMoves(pos) : [])
+    };
+  }
+
+    var SHOGI_VERSION_LABEL = "2026-12-15 02:29:51";
+  var SHOGI_BUILD_TIME = 1797269391476;
   (function paintShogiVersion() {
     var el = document.getElementById("app-version");
     if (el) el.textContent = SHOGI_VERSION_LABEL;
