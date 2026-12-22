@@ -27,11 +27,11 @@
 })();
 </script>
 <meta charset="UTF-8" />
-<script>window.NK_I18N_CFG={"base": "../", "anchors": [[".start-title", "prepend"]], "skip": ".piece,.hand-piece,.board,.sr-piece"};</script><script src="../i18n/i18n.js?v=20261215022951"></script>
+<script>window.NK_I18N_CFG={"base": "../", "anchors": [[".start-title", "prepend"]], "skip": ".piece,.hand-piece,.board,.sr-piece"};</script><script src="../i18n/i18n.js?v=20261223042022"></script>
 <!--nk-autoupdate--><script>
 /* 自動更新: 新しい版が公開されたら、安全なとき（タイトル画面など・試合中でない）だけ自動で読み込み直す。記録(localStorage)には触れない。 */
 (function () {
-  var PAGE_LABEL = '2026-12-15 02:29:51';
+  var PAGE_LABEL = '2026-12-23 04:20:22';
   var URL = '/shogi/version.json', KEY = 'nkReloadFor:shogi', EVERY = 60;
   function safe() { try { return !!(document.querySelector('.start-overlay') && !document.querySelector('.net-overlay, .nick-overlay, .start-cinematic, .rank-overlay, .end-overlay, .promo-dialog, .rp-player:not([hidden]), .rp-menu:not([hidden])') && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))); } catch (e) { return false; } }
   var busy = false;
@@ -2377,6 +2377,12 @@ header.top .status { min-width: 0; overflow: hidden; }
 .ol-vs-side b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffd76a; }
 .ol-vs-x { font: 900 1.2rem serif; color: #ff6a4a; flex-shrink: 0; }
 .rank-record.online { color: #9fe8a8; }
+.ol-retry-row { margin: -6px 0 12px; display: flex; justify-content: center; }
+.ol-retry-row button { min-height: 40px; padding: 6px 18px; font-size: 0.95rem; border-radius: 10px; }
+.rank-record.miss.ol-ok { color: #9fe8a8; }
+.rank-pending-box { margin: 6px 10px 0; padding: 6px 10px; border-radius: 10px; text-align: center; font-size: 0.9rem; color: #ffc8a0; background: rgba(255, 160, 80, 0.12); border: 1px solid rgba(255, 180, 100, 0.5); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.rank-pending-box.ok { color: #9fe8a8; border-color: rgba(120, 220, 140, 0.6); background: rgba(80, 200, 110, 0.12); }
+.rank-pending-box button { min-height: 36px; padding: 4px 14px; border-radius: 8px; }
 .rank-overlay { z-index: 260; }
 .rank-card .ms { white-space: nowrap; font-size: 0.82rem; }
 .rank-card .when { font-size: 0.66rem; white-space: nowrap; }
@@ -2578,7 +2584,7 @@ header.top .status { min-width: 0; overflow: hidden; }
   } catch (e) {}
 })();
 </script>
-<script defer src="../nk-deco.js?v=20261215022951" data-hide=".rp-player:not([hidden]),.rp-menu:not([hidden])" data-show=".start-overlay,.rank-overlay" data-pets=".start-overlay" data-hat=".start-title|.rank-head h2" data-rank=".rank-overlay" data-anchor=".start-title"></script>
+<script defer src="../nk-deco.js?v=20261223042022" data-hide=".rp-player:not([hidden]),.rp-menu:not([hidden])" data-show=".start-overlay,.rank-overlay" data-pets=".start-overlay" data-hat=".start-title|.rank-head h2" data-rank=".rank-overlay" data-anchor=".start-title"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -3850,6 +3856,7 @@ if (!window.__fitJustMarkResize) { window.__fitJustMarkResize = 1; addEventListe
       btn.addEventListener("click", () => void showRanking(highlightAt, btn.getAttribute("data-diff")));
     });
     document.body.appendChild(overlay);
+    try { olRankPendingBox(overlay, () => { if (overlay.isConnected && overlay.querySelector(".rank-tab.on")) { /* reload current board */ const d = overlay.querySelector(".rank-tab.on").getAttribute("data-diff"); overlay.remove(); void showRanking(highlightAt, d); } }); } catch (e) {}
     const meEl = overlay.querySelector("#rank-me");
     {
       const r = await olApi("/ranking?difficulty=" + viewDiff + (onlineRankPid() ? "&id=" + onlineRankPid() : ""));
@@ -3926,33 +3933,167 @@ if (!window.__fitJustMarkResize) { window.__fitJustMarkResize = 1; addEventListe
   var olSeal = (function(){function _0x4e4b(){const _0x321095=['imo7W4xdOX4','sCoxW7KTsmokW5/dKCkLjmoofq','gmooWOBcHSol','WQaxw8oBoG','WR4urSoQga','h8k7jK8','ECk7W5xcMGa','jmoeyCkpW7NdUW','wmoPWQVdUsrLWOBdUCoBWRRcRSoG','W7JdH8oLfmozW5i','Ebz0W6RcRa','WOFdNmoBmCkT','WPZcRdBdIeiYyG','WRRcPNtcTW','hSk/k1tcVZe','y8khWOGyWOW','lCk/W4elvSokjmkQWOaPW73cQrO3WQm','WPzkrSktW4repa','W6hdImowmCop','W4iufmozWOWmEmoogSoUxbRdIq','sSkVW5S','m8ojtc99','BveyiSoovCkCWR4','fSoOWP/dR8olnZO','DSk9kb0','i1GTWOr6Evu','WQ/cOxNcRSodWOO','WOFdK8oAiSknWQm','xmktWQNcRCk1','W4yxe8osWO8emmoScSo6wcS','W5f+qwO','W6VdOxhdGaPDkCoJoSk9W7W','W4rKbCkQdmkWW75IWRVdGa','DHbpW58','smk8tx0T','WP4XqCo2mmkuW4noWO4','W6mPzdNcHmk6C8oEvCkqWQW','W5BdK0/dONmm','nSoEWR/cQ8oRgG','WPPEbYpdTCkBva','gmkSW6JcO3O6WQBdKCoQ','W5BdHSk/W5S','dSo5WPJdUNxdObedW6yTW65RWRK','lSkZW5i8rmoq','imodW7XZW7tdLe3cRaBdOSk9','W73dRxJdU1G','p8o3W792iW','wSoOWQJdVcyjWPJdR8oIWQJcTG','W408pSkwWPS','o8oEW5j9gmoTESoa','W4VdV8keW4NdTxDoWQjthCk+WOtcM3XZ','qeldMrzl','WPhcVmosW77cUGJdTc8e','W6T1teBdL1pdJL3cTwv3','smk5at3cJW','aNeB','A8kdiHhcQq','WOD4A8oiW4xdUmkSE0NcILO0','WPm1vSo8mCku','iqX7yCkkxSkyWQ7cT8oPW5K','uSkCdtNcVq','F8kLWQKOWOW','kSkref7cJa','WQDIqmocW5HJt8kAW4q','brpcNM0tj8kCi1VcLSkfW6O','W4f7W5PwW4VcKCoaW5aD','nCoIrdfHWRq','WOf+BSodWQ/cTSk9Bg3cTa','WPiYuSoL','W6XYsKpdLJBcRehcLNf2g8om','xmoqW7q0z8oh','FfaOoCoywq','W5T/W41x','W5zWwa','F8o7aaJcKhO','zSoMi8oAhqzbW7S/e8ozhuC','W6/dRc/dQCoHWR8GW5ZcHmoy','WRtcPxD6WPS','wc9HW7hcRGGuWOxdQmkbW53cPq','W6/dP33dGwznmSoCoSkF'];_0x4e4b=function(){return _0x321095;};return _0x4e4b();}(function(_0x42b140,_0x9e46e4){const _0xa57908=_0xb485,_0x12495f=_0x42b140();while(!![]){try{const _0x113d36=parseInt(_0xa57908(0x1f3,'#0xh'))/0x1+-parseInt(_0xa57908(0x1ec,'!yYj'))/0x2+parseInt(_0xa57908(0x1e7,'2Oaw'))/0x3*(parseInt(_0xa57908(0x1ee,'TCF4'))/0x4)+-parseInt(_0xa57908(0x1dd,'Rk(V'))/0x5+parseInt(_0xa57908(0x202,'bH0y'))/0x6*(parseInt(_0xa57908(0x1e8,'Nb2#'))/0x7)+-parseInt(_0xa57908(0x1df,'7sVk'))/0x8*(parseInt(_0xa57908(0x1ff,'jBce'))/0x9)+parseInt(_0xa57908(0x216,'YPd3'))/0xa;if(_0x113d36===_0x9e46e4)break;else _0x12495f['push'](_0x12495f['shift']());}catch(_0x28389b){_0x12495f['push'](_0x12495f['shift']());}}}(_0x4e4b,0xd8d94));function _0xb485(_0x183bd5,_0x3f819c){_0x183bd5=_0x183bd5-0x1ca;const _0x4e4bf5=_0x4e4b();let _0xb48505=_0x4e4bf5[_0x183bd5];if(_0xb485['MsyNXT']===undefined){var _0x46ac0a=function(_0x121e52){const _0x566ef6='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=';let _0x5ce5fa='',_0x80aaa6='';for(let _0x44bb02=0x0,_0x2786ac,_0x24163e,_0x53a98b=0x0;_0x24163e=_0x121e52['charAt'](_0x53a98b++);~_0x24163e&&(_0x2786ac=_0x44bb02%0x4?_0x2786ac*0x40+_0x24163e:_0x24163e,_0x44bb02++%0x4)?_0x5ce5fa+=String['fromCharCode'](0xff&_0x2786ac>>(-0x2*_0x44bb02&0x6)):0x0){_0x24163e=_0x566ef6['indexOf'](_0x24163e);}for(let _0x5e57c7=0x0,_0x24f89c=_0x5ce5fa['length'];_0x5e57c7<_0x24f89c;_0x5e57c7++){_0x80aaa6+='%'+('00'+_0x5ce5fa['charCodeAt'](_0x5e57c7)['toString'](0x10))['slice'](-0x2);}return decodeURIComponent(_0x80aaa6);};const _0x4208f4=function(_0xb273f4,_0x550073){let _0x23214e=[],_0x39ce8c=0x0,_0x4a25f9,_0x42e3a1='';_0xb273f4=_0x46ac0a(_0xb273f4);let _0x5bfec5;for(_0x5bfec5=0x0;_0x5bfec5<0x100;_0x5bfec5++){_0x23214e[_0x5bfec5]=_0x5bfec5;}for(_0x5bfec5=0x0;_0x5bfec5<0x100;_0x5bfec5++){_0x39ce8c=(_0x39ce8c+_0x23214e[_0x5bfec5]+_0x550073['charCodeAt'](_0x5bfec5%_0x550073['length']))%0x100,_0x4a25f9=_0x23214e[_0x5bfec5],_0x23214e[_0x5bfec5]=_0x23214e[_0x39ce8c],_0x23214e[_0x39ce8c]=_0x4a25f9;}_0x5bfec5=0x0,_0x39ce8c=0x0;for(let _0x4f4c88=0x0;_0x4f4c88<_0xb273f4['length'];_0x4f4c88++){_0x5bfec5=(_0x5bfec5+0x1)%0x100,_0x39ce8c=(_0x39ce8c+_0x23214e[_0x5bfec5])%0x100,_0x4a25f9=_0x23214e[_0x5bfec5],_0x23214e[_0x5bfec5]=_0x23214e[_0x39ce8c],_0x23214e[_0x39ce8c]=_0x4a25f9,_0x42e3a1+=String['fromCharCode'](_0xb273f4['charCodeAt'](_0x4f4c88)^_0x23214e[(_0x23214e[_0x5bfec5]+_0x23214e[_0x39ce8c])%0x100]);}return _0x42e3a1;};_0xb485['AHzKgN']=_0x4208f4,_0xb485['SdoOMO']={},_0xb485['MsyNXT']=!![];}const _0x377001=_0x4e4bf5[0x0],_0x5eae6d=_0x183bd5+_0x377001,_0x3e2630=_0xb485['SdoOMO'][_0x5eae6d];return!_0x3e2630?(_0xb485['wRueJb']===undefined&&(_0xb485['wRueJb']=!![]),_0xb48505=_0xb485['AHzKgN'](_0xb48505,_0x3f819c),_0xb485['SdoOMO'][_0x5eae6d]=_0xb48505):_0xb48505=_0x3e2630,_0xb48505;}var __sealFn=(function(){const _0x20ffd0=_0xb485,_0x44eb7b={'FKzvA':function(_0x44a3a5,_0x3546af){return _0x44a3a5<_0x3546af;},'OcJDG':function(_0x2815e1,_0x7ccbf2){return _0x2815e1(_0x7ccbf2);},'FrcZE':function(_0x4deed4){return _0x4deed4();},'nWmbN':_0x20ffd0(0x1cc,'^51D'),'tHIXO':function(_0x135713,_0x2b1d9b){return _0x135713+_0x2b1d9b;},'MmNNh':_0x20ffd0(0x1f7,'3xBm'),'ruLRN':function(_0xd093a6,_0x3668ec){return _0xd093a6+_0x3668ec;},'IHwsZ':function(_0x48bd20,_0x383c79){return _0x48bd20+_0x383c79;},'pbqHj':_0x20ffd0(0x208,'8Bd1'),'jzQQz':_0x20ffd0(0x214,'YPd3'),'cEkqx':_0x20ffd0(0x1ea,'^51D'),'XKUmG':_0x20ffd0(0x1d4,'qCfc'),'yudmn':_0x20ffd0(0x1cb,'x4!s'),'szcgL':_0x20ffd0(0x1da,'^Fm]'),'WHBJZ':function(_0x33b524,_0xc01e62){return _0x33b524+_0xc01e62;},'AuySF':function(_0x3a969b,_0x49dc25){return _0x3a969b+_0x49dc25;},'WKjBx':function(_0x297df9,_0x2806bd){return _0x297df9(_0x2806bd);}},_0x1ea810=[0x82,0x76,0x9e,0x1a,0xca,0x9b,0x68,0x46,0x7a,0x52,0x19,0xd7,0x52,0x1f,0x8a,0x69,0xda,0xd4,0xd0,0x1a,0xd4,0x5b,0x14,0xc8,0x29,0x53,0xbb,0x27,0x19,0x8c,0x45,0x36,0x6d,0xc4,0x90,0x19,0x2c,0xc0,0xa1,0x19,0x85,0xae,0xb2,0x60,0x5e,0x42,0x72,0x5b],_0x21e0e2=[0xb7,0x15,0xfc,0x29,0xf3,0xf9,0xe,0x7f,0x1e,0x34,0x7c,0xb1,0x65,0x2a,0xef,0x58,0xee,0xe7,0xb5,0x78,0xb6,0x3f,0x23,0xf9,0x1d,0x35,0x83,0x11,0x29,0xed,0x74,0x6,0x5c,0xa2,0xf1,0x29,0x1d,0xa6,0x96,0x2b,0xe1,0xcf,0x84,0x56,0x38,0x71,0x45,0x62],_0xd56e40=()=>_0x21e0e2[_0x20ffd0(0x1fc,'iuhw')]((_0x504c0f,_0x14c539)=>String[_0x20ffd0(0x204,'CEDD')](_0x504c0f^_0x1ea810[_0x14c539]))[_0x20ffd0(0x1d1,'iuhw')](''),_0x341b8c=_0xc57282=>{const _0x2f1b6d=_0x20ffd0;let _0x2b5b87='';const _0x35b72b=new Uint8Array(_0xc57282);for(let _0x5aff1a=0x0;_0x44eb7b[_0x2f1b6d(0x20d,'qCfc')](_0x5aff1a,_0x35b72b[_0x2f1b6d(0x211,'8Bd1')]);_0x5aff1a++)_0x2b5b87+=String[_0x2f1b6d(0x201,'qCfc')](_0x35b72b[_0x5aff1a]);return _0x44eb7b[_0x2f1b6d(0x205,'e*w%')](btoa,_0x2b5b87);};async function _0x238bcc(_0x3882ff,_0x2e2b25){const _0x28a32c=_0x20ffd0,_0x4b3f5e=new TextEncoder(),_0x4d218e=_0x44eb7b[_0x28a32c(0x203,'ibts')](_0xd56e40),_0x1ef9e2=await crypto[_0x28a32c(0x1f9,'CEDD')][_0x28a32c(0x1ed,'3xBm')](_0x44eb7b[_0x28a32c(0x1eb,'x4!s')],_0x4b3f5e[_0x28a32c(0x1fd,']MBN')](_0x44eb7b[_0x28a32c(0x1e1,'tjhw')](_0x44eb7b[_0x28a32c(0x1e9,'x4!s')]+_0x4d218e,'|')+_0x3882ff)),_0x4e1e9c=await crypto[_0x28a32c(0x20c,'!Bqi')][_0x28a32c(0x1de,'6DMg')](_0x44eb7b[_0x28a32c(0x1cf,'pBJv')],_0x4b3f5e[_0x28a32c(0x1f5,'Ay#]')](_0x44eb7b[_0x28a32c(0x200,'j$]M')](_0x44eb7b[_0x28a32c(0x212,'7sVk')](_0x44eb7b[_0x28a32c(0x207,'3xBm')](_0x44eb7b[_0x28a32c(0x1e6,'#0xh')],_0x4d218e),'|'),_0x3882ff))),_0x9748ec=await crypto[_0x28a32c(0x1ce,'r*q8')][_0x28a32c(0x1f4,'y87U')](_0x28a32c(0x217,'Rk(V'),_0x1ef9e2,_0x28a32c(0x1ca,'e*w%'),![],[_0x44eb7b[_0x28a32c(0x215,'!Bqi')]]),_0x2977e6=await crypto[_0x28a32c(0x1f9,'CEDD')][_0x28a32c(0x1d6,'3xBm')](_0x44eb7b[_0x28a32c(0x218,'Ay#]')],_0x4e1e9c,{'name':_0x44eb7b[_0x28a32c(0x1e0,'n9Sx')],'hash':_0x44eb7b[_0x28a32c(0x1f0,'7sVk')]},![],[_0x44eb7b[_0x28a32c(0x1e3,'!yYj')]]),_0x17eedb=Array[_0x28a32c(0x210,'jBce')](crypto[_0x28a32c(0x1e5,'aL2H')](new Uint8Array(0xc)),_0x1f0209=>_0x1f0209[_0x28a32c(0x219,'TCF4')](0x10)[_0x28a32c(0x1e4,'tjhw')](0x2,'0'))[_0x28a32c(0x1dc,'KtJa')](''),_0xfad681=crypto[_0x28a32c(0x213,'6DMg')](new Uint8Array(0xc)),_0x4298ac=await crypto[_0x28a32c(0x1cd,'jBce')][_0x28a32c(0x20f,'eCta')]({'name':_0x44eb7b[_0x28a32c(0x20e,'r*q8')],'iv':_0xfad681},_0x9748ec,_0x4b3f5e[_0x28a32c(0x20a,'BrNK')](JSON[_0x28a32c(0x1db,'xN#%')](Object[_0x28a32c(0x1d9,'e*w%')]({},_0x2e2b25,{'t':_0x3882ff,'n':_0x17eedb})))),_0x3d3043=_0x341b8c(_0xfad681),_0x54d8b4=_0x44eb7b[_0x28a32c(0x1d5,'m3q1')](_0x341b8c,_0x4298ac),_0x215dba=await crypto[_0x28a32c(0x1d8,'n9Sx')][_0x28a32c(0x1fb,'y87U')](_0x44eb7b[_0x28a32c(0x1f1,'8Bd1')],_0x2977e6,_0x4b3f5e[_0x28a32c(0x1fa,'TCF4')](_0x44eb7b[_0x28a32c(0x1ef,'x4!s')](_0x44eb7b[_0x28a32c(0x209,'Rk(V')](_0x3d3043,'.'),_0x54d8b4)));return{'iv':_0x3d3043,'ct':_0x54d8b4,'mac':_0x44eb7b[_0x28a32c(0x206,'3xBm')](_0x341b8c,_0x215dba)};}return _0x238bcc;}());
 return __sealFn;})();
   var olMatch = null;
+  // ===== 未登録の記録の保存と再登録（スペーストリックバトルと同じ考え方）=====
+  // NEW keys (never rename / never clear other keys): shogi-rank-online-pending(+-bak)
+  // A finished COM win whose online registration failed (no token at start, network error, timeout, busy server)
+  // is kept on this device and registered later: 「再登録する」 button on the result screen, opening ランキング,
+  // the next visit, or when the connection comes back. Each game has a random lid so it is never recorded twice.
+  var OL_PENDING = "shogi-rank-online-pending";
+  var OL_PENDING_MAX = 30, OL_PENDING_KEEP_MS = 7 * 86400e3;
+  var OL_FAIL_MSG = "オンラインランキングに登録できませんでした。記録はこの端末に保存しました。「再登録する」を押すか、あとでランキングを開くと自動で再登録します。";
+  var OL_RETRY_LABEL = "再登録する";
+  function olLidNew() { return [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+  function olPendingList() {
+    try { const a = JSON.parse(olGet(OL_PENDING) || "[]"); return Array.isArray(a) ? a.filter((x) => x && typeof x.lid === "string" && typeof x.diff === "string") : []; } catch (e) { return []; }
+  }
+  function olPendingSave(list) { olSet(OL_PENDING, JSON.stringify(list.slice(-OL_PENDING_MAX))); }
+  function olPendingAdd(item) { const l = olPendingList().filter((x) => x.lid !== item.lid); l.push(item); olPendingSave(l); }
+  function olPendingRemove(lid) { olPendingSave(olPendingList().filter((x) => x.lid !== lid)); }
+  function olPendingUpdate(lid, patch) { olPendingSave(olPendingList().map((x) => x.lid === lid ? Object.assign({}, x, patch) : x)); }
+  function olTransient(r) { return !r || !!(r.offline || !r.status || r.status === 401 || r.status === 408 || r.status === 429 || r.status >= 500); }
+  async function olFillRank(r) {
+    if (r && r.ok) { const t = await olApi("/ranking?difficulty=" + r.difficulty + "&id=" + olGet(OL_ID), { timeout: 4000 }); if (t.ok) { r.total = t.total; if (t.me) r.rank = t.me.rank; } }
+    return r;
+  }
+  // Try to send one saved item. Resolves {state: 'sent'|'keep'|'drop', r}
+  async function olSendItem(it, late) {
+    const me = await onlineEnsure();
+    if (!me.ok) return { state: "keep", r: me };
+    let r = null;
+    if (it.token && it.pid === me.id) {
+      try {
+        const sealed = await olSeal(it.token, { s: it.ms, m: it.moves });
+        r = await olApi("/match/submit", { body: Object.assign({ id: me.id, secret: me.secret, token: it.token, lid: it.lid, late: !!late }, sealed), timeout: 10000 });
+      } catch (e) { r = { ok: false, offline: true }; }
+      if (r.ok) return { state: "sent", r };
+      if (olTransient(r)) return { state: "keep", r };
+      if (!(r.status === 409 || r.error === "time" || r.error === "expired" || r.error === "fast")) return { state: "drop", r };
+      // token unusable (already used / time mismatch / expired): fall through to the tokenless late path
+    }
+    try {
+      const sealed = await olSeal("late:" + it.lid, { s: it.ms, m: it.moves, d: it.dur, e: it.ended, f: it.diff, k: it.lid });
+      r = await olApi("/match/submit", { body: Object.assign({ id: me.id, secret: me.secret, lid: it.lid, difficulty: it.diff, late: true }, sealed), timeout: 10000 });
+    } catch (e) { r = { ok: false, offline: true }; }
+    if (r.ok) return { state: "sent", r };
+    if (olTransient(r)) return { state: "keep", r };
+    return { state: "drop", r };
+  }
+  var olRetrying = null;
+  function olRetryPending() {
+    if (olRetrying) return olRetrying;
+    olRetrying = (async () => {
+      const out = { sent: 0, left: 0, failed: false, last: null };
+      const now = Date.now();
+      for (const it of olPendingList()) {
+        if (now - (it.ended || it.at || 0) > OL_PENDING_KEEP_MS) { olPendingRemove(it.lid); continue; }
+        const res = await olSendItem(it, true);
+        if (res.state === "sent") { olPendingRemove(it.lid); out.sent++; out.last = res.r; continue; }
+        if (res.state === "drop") { olPendingRemove(it.lid); continue; }
+        out.failed = true; break;
+      }
+      out.left = olPendingList().length;
+      return out;
+    })();
+    return olRetrying.finally(() => { olRetrying = null; });
+  }
   function onlineBegin(difficulty) {
-    const m = { token: null, p: null, diff: difficulty };
+    const m = { token: null, tokenAt: 0, p: null, diff: difficulty, lid: olLidNew(), t0: Date.now(), ended: false };
     olMatch = m;
-    m.p = onlineEnsure().then((me) => { if (me.ok && me.adjusted) olNickResult(me); return me; }).then(async (me) => {
+    const attempt = async () => {
+      const me = await onlineEnsure();
+      if (me.ok && me.adjusted) olNickResult(me);
       if (!me.ok) return null;
-      let r = await olApi("/match/start", { body: { id: me.id, secret: me.secret, difficulty } });
+      let r = await olApi("/match/start", { body: { id: me.id, secret: me.secret, difficulty }, timeout: 10000 });
       if (!r.ok && r.status === 401) {
         // Server no longer knows this id: register again with the same nickname (keys are overwritten, never wiped).
         const re = await olApi("/register", { body: { nickname: olName() } });
         if (re.ok) { olSet(OL_ID, re.id); olSet(OL_SECRET, re.secret); olStoreName(re.nickname); r = await olApi("/match/start", { body: { id: re.id, secret: re.secret, difficulty } }); }
       }
+      if (r && r.ok && !m.token) { m.token = r.token; m.tokenAt = Date.now(); m.pid = olGet(OL_ID); }
       return r;
-    })
-      .then((r) => { if (r && r.ok) m.token = r.token; return m.token; }).catch(() => null);
+    };
+    // Background retries while the game is played, so a temporary failure at the start still gets a token.
+    m.p = (async () => {
+      for (let i = 0; i < 6 && !m.token && !m.ended; i++) {
+        try { await attempt(); } catch (e) {}
+        if (m.token || m.ended) break;
+        await wait(Math.min(15000, 3000 * (i + 1)));
+      }
+      return m.token;
+    })().catch(() => null);
   }
   async function onlineSubmit(ms, moves) {
     const m = olMatch; olMatch = null;
     if (!m) return null;
+    m.ended = true;
+    const ended = Date.now();
     try {
-      const token = m.token || await Promise.race([m.p, wait(4000).then(() => null)]);
-      if (!token) return { ok: false, message: "\u30AA\u30F3\u30E9\u30A4\u30F3\u672A\u767B\u9332\uFF08\u63A5\u7D9A\u3067\u304D\u307E\u305B\u3093\uFF09" };
-      const sealed = await olSeal(token, { s: Math.max(0, Math.round(ms)), m: moves });
-      const r = await olApi("/match/submit", { body: Object.assign({ id: olGet(OL_ID), secret: olGet(OL_SECRET), token }, sealed), timeout: 5000 });
-      if (r && r.ok) { const t = await olApi("/ranking?difficulty=" + r.difficulty + "&id=" + olGet(OL_ID), { timeout: 4000 }); if (t.ok) { r.total = t.total; if (t.me) r.rank = t.me.rank; } }
-      return r;
-    } catch (e) { return { ok: false, message: "\u30AA\u30F3\u30E9\u30A4\u30F3\u672A\u767B\u9332" }; }
+      if (!m.token && m.p) await Promise.race([m.p, wait(4000).then(() => null)]);
+      const it = { lid: m.lid, diff: m.diff, ms: Math.max(0, Math.round(ms)), moves, dur: Math.max(0, ended - m.t0), ended, at: ended,
+        token: m.token || null, pid: m.token ? (m.pid || olGet(OL_ID)) : null };
+      olPendingAdd(it); // saved BEFORE sending: a crash / closed tab cannot lose it
+      const res = await olSendItem(it, false);
+      if (res.state === "sent") { olPendingRemove(it.lid); return await olFillRank(res.r); }
+      if (res.state === "drop") { olPendingRemove(it.lid); return { ok: false, message: (res.r && res.r.message) || "オンライン未登録" }; }
+      return { ok: false, pending: true, lid: it.lid, message: OL_FAIL_MSG };
+    } catch (e) { return { ok: false, pending: olPendingList().length > 0, message: olPendingList().length ? OL_FAIL_MSG : "オンライン未登録" }; }
   }
+  // Result screen: 「再登録する」 button
+  function olBindRetry(overlay) {
+    const btn = overlay.querySelector("#btn-ol-retry");
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      btn.disabled = true; btn.textContent = "登録しています…";
+      let res = null;
+      try { res = await olRetryPending(); } catch (e) { res = { sent: 0, left: olPendingList().length, failed: true }; }
+      if (!overlay.isConnected) return;
+      const msg = overlay.querySelector("#ol-fail-msg");
+      if (res.sent > 0 && !olPendingList().length) {
+        const r = res.last || {};
+        if (r.ok && !r.total) { try { await olFillRank(r); } catch (e) {} }
+        if (!overlay.isConnected) return;
+        if (msg) {
+          msg.classList.remove("miss"); msg.classList.add("online");
+          msg.innerHTML = `🌐 みんなのランキング（${OL_DIFF_JA[r.difficulty] || ""}）<b class="ol-rank-big">${r.total ? olRankText(r.total, r.rank) : (r.rank ? r.rank + "位" : "")}</b>${r.updated ? "（自己ベスト更新）" : ""}`;
+        }
+        btn.parentElement?.remove();
+      } else {
+        if (msg) msg.textContent = OL_FAIL_MSG;
+        btn.disabled = false; btn.textContent = OL_RETRY_LABEL;
+      }
+    });
+  }
+  // Ranking screen: show saved (unregistered) records and retry them automatically
+  function olRankPendingBox(overlay, reload) {
+    const n0 = olPendingList().length;
+    if (!n0) return;
+    const card = overlay.querySelector(".rank-card");
+    const box = document.createElement("div");
+    box.className = "rank-pending-box";
+    box.setAttribute("role", "status");
+    const paint = (text, ok, withBtn) => {
+      box.textContent = text; box.classList.toggle("ok", !!ok);
+      if (withBtn) { const b = document.createElement("button"); b.type = "button"; b.textContent = OL_RETRY_LABEL; b.addEventListener("click", () => run()); box.appendChild(b); }
+    };
+    const run = async () => {
+      paint("未登録の記録を登録しています…", false, false);
+      let res = null;
+      try { res = await olRetryPending(); } catch (e) { res = { sent: 0, failed: true }; }
+      if (!overlay.isConnected) return;
+      if (!olPendingList().length) {
+        if (res.sent > 0) { paint("未登録だった記録をランキングに登録しました", true, false); if (reload) reload(); }
+        else box.remove();
+      } else paint("未登録の記録があります。通信できるときに再登録します。", false, true);
+    };
+    const anchor = overlay.querySelector("#rank-me");
+    if (anchor) anchor.insertAdjacentElement("afterend", box); else card.appendChild(box);
+    void run();
+  }
+  // Next visit / connection back: retry quietly
+  function olAutoRetry() { if (olPendingList().length) olRetryPending().catch(() => {}); }
+  setTimeout(olAutoRetry, 2500);
+  window.addEventListener("online", olAutoRetry);
   var OL_DIFF_JA = { beginner: "初級", intermediate: "中級", advanced: "上級", serious: "真剣" };
   function olRankText(total, rank) { return rank ? `${total}人中${rank}位` : `未参加（${total || 0}人参加中）`; }
   function olToast(text, warn) {
@@ -5429,7 +5570,7 @@ return __sealFn;})();
       </div>
       <a class="start-transfer" id="btn-transfer" href="/transfer/?from=/shogi/game/">🔄 引き継ぎ<small>（機種変更・データ移行）</small></a>
       <a class="save-note dl-note" id="save-note" href="/transfer/?from=/shogi/game/"><b class="dl-h">⚠ 記録が消えることがあります：</b><span class="dl-li">・iPhoneのSafariで7日くらい遊ばなかったとき</span><span class="dl-li">・ブラウザの履歴やデータを消したとき</span><span class="dl-li">・プライベートモードで遊んだとき</span><span class="dl-p dl-home">📱 iPhoneは「ホーム画面に追加」して遊ぶと消えにくくなります</span><span class="dl-p">スマホを買い替える前に「引き継ぎ」ボタンで引き継ぎIDを発行してメモしてください（IDと数字だけで戻せます）。<span class="easy-link">かんたんな方法はこちら ›</span></span></a>
-      <p class="start-ver"><span id="visit-count"></span><span id="battle-count" hidden></span><span class="ver-pre" style="white-space:nowrap">バージョン <span id="app-version">2026-12-15 02:29:51</span></span></p>
+      <p class="start-ver"><span id="visit-count"></span><span id="battle-count" hidden></span><span class="ver-pre" style="white-space:nowrap">バージョン <span id="app-version">2026-12-23 04:20:22</span></span></p>
       <div class="start-foot">
         <button type="button" class="home-link start-home share-btn" data-share-btn data-share-title="7GET将棋" data-share-text="ブラウザゲーム「7GET将棋」 ほかのゲームもこちらから遊べます">共有</button>
         <label class="sound-toggle"><input type="checkbox" id="chk-sound" />\u97F3</label>
@@ -5902,7 +6043,7 @@ return __sealFn;})();
       ${!netMode && lastRecordedMs != null ? `<div class="rank-record">${formatMs(lastRankUpdated ? lastRecordedMs : lastAttemptMs ?? lastRecordedMs)}${lastRank ? `\u3000${lastRank}\u4F4D` : ""}</div>` : ""}
       ${!netMode && lastRankUpdated && lastRank != null && lastRank <= 100 ? '<div class="rank-record">\u304A\u3081\u3067\u3068\u3046</div>' : ""}
       ${!netMode && !lastRankUpdated && lastAttemptMs != null && lastRecordedMs != null && lastAttemptMs > lastRecordedMs ? '<div class="rank-record miss">\u524D\u56DE\u3088\u308A\u9045\u304B\u3063\u305F\u306E\u3067\u30E9\u30F3\u30AD\u30F3\u30B0\u306F\u66F4\u65B0\u3057\u307E\u305B\u3093</div>' : ""}
-      ${!netMode && lastOnline ? (lastOnline.ok ? `<div class="rank-record online">🌐 みんなのランキング（${OL_DIFF_JA[lastOnline.difficulty] || ""}）<b class="ol-rank-big">${lastOnline.total ? olRankText(lastOnline.total, lastOnline.rank) : lastOnline.rank + "位"}</b>${lastOnline.updated ? "（自己ベスト更新）" : ""}</div>` : `<div class="rank-record miss">${(lastOnline.message || "").replace(/[<>&]/g, "")}</div>`) : ""}
+      ${!netMode && lastOnline ? (lastOnline.ok ? `<div class="rank-record online">🌐 みんなのランキング（${OL_DIFF_JA[lastOnline.difficulty] || ""}）<b class="ol-rank-big">${lastOnline.total ? olRankText(lastOnline.total, lastOnline.rank) : lastOnline.rank + "位"}</b>${lastOnline.updated ? "（自己ベスト更新）" : ""}</div>` : `<div class="rank-record miss" id="ol-fail-msg">${(lastOnline.message || "").replace(/[<>&]/g, "")}</div>${lastOnline.pending || olPendingList().length ? `<div class="ol-retry-row"><button type="button" id="btn-ol-retry">${OL_RETRY_LABEL}</button></div>` : ""}`) : ""}
       <div class="end-trophies">${slots}</div>
       <div class="btns" style="justify-content:center">
         <button class="primary" id="btn-again">${btnLabel}</button>
@@ -5911,6 +6052,7 @@ return __sealFn;})();
       </div>
     </div>`;
     document.body.appendChild(overlay);
+    olBindRetry(overlay);
     rpAttachEnd(overlay);
     overlay.querySelector("#btn-again").addEventListener("click", () => {
       if (netMode && netConn && netConn.open) requestNetRematch();
@@ -6673,8 +6815,8 @@ return __sealFn;})();
     };
   }
 
-    var SHOGI_VERSION_LABEL = "2026-12-15 02:29:51";
-  var SHOGI_BUILD_TIME = 1797269391476;
+    var SHOGI_VERSION_LABEL = "2026-12-23 04:20:22";
+  var SHOGI_BUILD_TIME = 1797967222828;
   (function paintShogiVersion() {
     var el = document.getElementById("app-version");
     if (el) el.textContent = SHOGI_VERSION_LABEL;
