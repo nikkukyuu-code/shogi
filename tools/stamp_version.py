@@ -11,6 +11,7 @@ v = jst.strftime('%Y%m%d%H%M%S'); label = jst.strftime('%Y-%m-%d %H:%M:%S')
 g = ROOT / 'game/index.html'; t = g.read_text()
 t = re.sub(r'SHOGI_VERSION_LABEL = "[^"]*"', f'SHOGI_VERSION_LABEL = "{label}"', t)
 t = re.sub(r'SHOGI_BUILD_TIME = \d+', f'SHOGI_BUILD_TIME = {ms}', t)
+t = re.sub(r'<span id="app-version">[^<]*</span>', f'<span id="app-version">{label}</span>', t)
 g.write_text(t)
 for p in [ROOT / 'index.html', ROOT / 'game/index.html']:
     s = p.read_text(); s2 = re.sub(r'\?v=\d{14}', f'?v={v}', s)
