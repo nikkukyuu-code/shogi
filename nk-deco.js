@@ -1799,7 +1799,7 @@
     return { ph: 'idle', pt: 0, i: 0, give: false, hand: [12, -24], fl: null, A: { cat: an('cat'), dog: an('dog') }, order: ['cat', 'dog'], done: false };
   }
   function sceneReset() {
-    SC = sceneNew(); santaClock = 0; tapReact = null; santaTapN = 0; santaCur = null; PARTS.length = 0;
+    SC = sceneNew(); santaClock = 0; tapReact = null; santaTapN = 0; santaCur = null; PARTS.length = 0; DLV.p = 0; DLV.lastClock = null; DLV.spot = null;
   }
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function nextPresent(A) {
@@ -1814,7 +1814,11 @@
     return A.bag.shift();   /* each animal's 20 come out in random order, so a liked one always shows up by the 16th at the latest */
   }
   function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  function handScreen() { var q = santaCur, sg = q.side < 0 ? 1 : -1; return { x: q.x + sg * (SC.hand[0] - 1) * q.sc, y: q.y + (SC.hand[1] - 2) * q.sc }; }
+  function handScreen() {
+    var q = santaCur, sg = q.side < 0 ? 1 : -1;
+    if (q.stage) return { x: q.x + sg * 12 * q.sc, y: q.y + (-30 - 2) * q.sc };
+    return { x: q.x + sg * (SC.hand[0] - 1) * q.sc, y: q.y + (SC.hand[1] - 2) * q.sc };
+  }
   function itemReach(k) { return k === 'cat' ? 23 : 30; }
   function startOffer() {
     var A = SC.A[SC.order[SC.i]], p = nextPresent(A);
@@ -1917,6 +1921,43 @@
     if (P.mv || P.leg) P.ph += dt * 10;
     moveToX(P, A.home + off, dt);
   }
+  /* サンタが上の段の中央らへんにいるあいだ、ねこ・いぬはサンタの左右に並んで待つ（プレゼントはサンタ側の前に置く）。
+     サンタが段から下りると、もとの位置（枠のそば）へ戻る。?dlvpets=0 で従来の配置 */
+  var DLV_PETS = !/[?&]dlvpets=0/.test(location.search);
+  /* 立ち位置 x に ねこ／いぬ（種類 k）が立ったとき、同じ高さにあるボタン・言語ボタンと重なるか。
+     以前は言語ボタンがねこ・いぬより上にある前提で見落としていたが、スマホでは言語ボタンが同じ高さに来る */
+  function dlvPetHits(k, x) {
+    var s = k === 'cat' ? 0.7 : 1, L = x - 24 * s - 4, R = x + 27.6 * s + 4, CB = ctlBoxes();
+    for (var i = 0; i < CB.length; i++) {
+      var b = CB[i];
+      if (b.bottom < petTop + GY - 56 * s - 2 || b.top > petTop + GY + 4) continue;   /* 判定の高さはチェックと同じ（耳・帽子まで含む 56×倍率） */
+      if (b.right > L && b.left < R) return b;
+    }
+    return null;
+  }
+  function dlvPetClear(k, x) { return x >= 26 && x <= W - 28 && !dlvPetHits(k, x); }
+  /* ねこ・いぬは互いを追い越せない（近づくと押し離される）ので、もともと左にいる方がサンタの左側、右にいる方が右側に並ぶ。
+     立ち位置がボタン・言語ボタンに重なるときは、サンタから遠い側→近い側の順に近い空きを探す */
+  var dsc = 1;
+  function dlvPetSpot(k, side, sx, sep) {
+    var x0 = sx + side * sep, step, x;
+    if (dlvPetClear(k, x0)) return x0;
+    for (step = 3; step <= W; step += 3) {
+      x = x0 + side * step; if (dlvPetClear(k, x)) return x;
+      x = x0 - side * step;
+      if ((side < 0 ? x <= sx - 22 * dsc - 20 : x >= sx + 22 * dsc + 22) && dlvPetClear(k, x)) return x;
+    }
+    return clampN(x0, 26, W - 28);
+  }
+  function dlvPets(C, fLo, fHi) {
+    var sx = DLV.spot ? DLV.spot.x : W / 2, sc = DLV.spot ? DLV.spot.sc : 1;
+    var sep = 22 * sc + 30; dsc = sc;
+    var dogLeft = pets.dog.x <= pets.cat.x;
+    var lk = dogLeft ? 'dog' : 'cat', rk = dogLeft ? 'cat' : 'dog';
+    var lx = dlvPetSpot(lk, -1, sx, sep), rx = dlvPetSpot(rk, 1, sx, sep + 4);
+    C.A[lk].home = lx; C.A[rk].home = rx;
+    C.A.cat.tdir = C.A.cat.home <= sx ? 1 : -1; C.A.dog.tdir = C.A.dog.home <= sx ? 1 : -1;
+  }
   function stepScene(dt) {
     var m = santaCur ? santaCur.mode : '', run = (m === 'arrive' || m === 'cheer' || m === 'give');
     if (!SC) SC = sceneNew();
@@ -1940,6 +1981,7 @@
     var ex = clampN((Math.abs(far - near) - MINC - 8) / 2, 2, 12);
     C.A.cat.home = near; C.A.dog.home = far;
     C.A.cat.tdir = C.A.dog.tdir = left ? -1 : 1; C.A.cat.ex = C.A.dog.ex = ex;
+    if (DLV.p > 0 && DLV_PETS) dlvPets(C, fLo, fHi);
     var cur = C.A[C.order[Math.min(1, C.i)]], j;
     if (!pets.ready) { pets.ready = 1; d.x = d.x || far; c.x = c.x || near; }
     C.pt += dt;
@@ -1952,7 +1994,7 @@
       [c, d].forEach(function (P) { if (P.act) return; var mv = Math.abs(P.vx) > 5; reset(P); P.mv = P.leg = mv; P.wagK = 1.6; });
       return true;
     }
-    if (C.ph === 'ready') { if (C.pt > 0.6) startOffer(); }
+    if (C.ph === 'ready') { if (C.pt > 0.6 && !(DLV.active && DLV.p < DLV_UP + DLV_SIDE) && !(CELEB && petOn && DLV.p < DLV_UP + DLV_SIDE)) startOffer(); }
     else if (C.ph === 'offer') {
       C.hand = [12, -24 + Math.sin(C.pt * 6) * 0.8];
       if (C.pt >= T_OFFER) { C.ph = 'fly'; C.pt = 0; }
@@ -2112,6 +2154,69 @@
     }
     c.save(); c.translate(bx, by); c.rotate(rot); c.scale(s2, s2); giftBox(c, cur.col); c.restore();
   }
+  /* ================= 12/24〜26：プレゼントを渡すとき、サンタは上の段（ねこ・いぬと同じ高さ）へ上がり、中央らへんへ移動して渡す =================
+     てっぺん（枠の上）に着いたあと、まず上の段まで上がり、それから横に中央付近の空きへ移動する。段の上では立った姿で、ねこ・いぬの方を向く。
+     タップで落ちるときは、いったん元の枠の位置へ戻ってから落ちる。 */
+  var DLV = { active: false, p: 0, lastClock: null, spot: null, spotKey: '', face: -1 };
+  var DLV_UP = 0.9, DLV_SIDE = 1.3;
+  function dlvEase(u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }
+  function dlvBox(x, y, sc, face) {
+    /* 左右どちらを向いても、袋・差し出すプレゼント・帽子まで含めた見た目の幅（判定の santaBox と同じ 22*sc+2 以上）で、言語ボタンなどとの重なりを避ける */
+    var half = 24 * sc + 4;
+    return { left: x - half, right: x + half, top: y - 50 * sc - 2, bottom: y + 4 * sc + 2 };
+  }
+  function dlvSpot(tg) {
+    var key = W + 'x' + H + '|' + petTop + '|' + tg.side + '|' + Math.round(tg.x) + '|' + Math.round(tg.y1);
+    if (DLV.spot && DLV.spotKey === key) return DLV.spot;
+    var feet = petTop + GY, sc = Math.min(1.3, Math.max(0.85, tg.sc || 1)), C = ctlBoxes(), i, x, best = null;
+    if (feet - 50 * sc - 2 < 1) sc = Math.max(0.6, (feet - 3) / 50);
+    var homeC = pets ? (pets.cat.x + pets.dog.x) / 2 : W / 2;
+    function evalAt(x, face) {
+      var b = dlvBox(x, feet, sc, face), pen = 0, q;
+      if (b.left < 2 || b.right > W - 2) return null;
+      for (i = 0; i < C.length; i++) { q = C[i]; if (q.right > b.left - 3 && q.left < b.right + 3 && q.bottom > b.top - 2 && q.top < b.bottom + 2) return null; }
+      return b;
+    }
+    for (x = 14; x <= W - 14; x += 3) {
+      var faces = [x <= W / 2 ? -1 : 1, x <= W / 2 ? 1 : -1], f;
+      for (f = 0; f < 2; f++) {
+        var face = faces[f];
+        if (!evalAt(x, face)) continue;
+        var score = Math.abs(x - W / 2) + (f ? 6 : 0);
+        /* keep a little room from the screen centre so the animals can stand beside him */
+        if (!best || score < best.score) best = { x: x, face: face, score: score };
+        break;
+      }
+    }
+    if (!best) { var fx = Math.max(30, Math.min(W - 30, W / 2)); best = { x: fx, face: fx <= homeC ? -1 : 1 }; sc = Math.min(sc, 0.85); }
+    DLV.spot = { x: best.x, y: feet, sc: sc, face: best.face }; DLV.spotKey = key;
+    return DLV.spot;
+  }
+  function dlvApply(tg, st, y, at) {
+    var on = CELEB && petOn && !!pets && !tg.none;
+    var m = st.mode, falling = !!(tapReact && tapReact.kind === 'fall');
+    var arrived = m === 'arrive' || m === 'cheer' || m === 'give' || (santaPose && (m === 'pose')) || (tapReact && tapReact.kind === 'hold' && tapReact.resume === 'cheer');
+    var dclk = santaClock;
+    if (RM) { DLV.p = on && CELEB ? DLV_UP + DLV_SIDE : 0; }
+    else {
+      var dc = DLV.lastClock == null ? 0 : Math.max(0, Math.min(0.1, dclk - DLV.lastClock));
+      DLV.lastClock = dclk;
+      if (!on) DLV.p = 0;
+      else if (falling) DLV.p = Math.max(0, DLV.p - dc * 2.2);
+      else if (arrived || (DLV.p > 0 && (m === 'wobble' || m === 'angry' || santaPose))) DLV.p = Math.min(DLV_UP + DLV_SIDE, DLV.p + dc);
+      else if (m === 'climb' && dclk < 0.5) DLV.p = 0;
+    }
+    DLV.active = false;
+    if (!on || DLV.p <= 0) return { x: at.x, y: y, sc: at.sc, side: tg.side, stage: false };
+    var sp = dlvSpot(tg), uUp = dlvEase(DLV.p / DLV_UP), uSide = dlvEase((DLV.p - DLV_UP) / DLV_SIDE);
+    var yy = y + (sp.y - y) * uUp;
+    var xx = at.x + (sp.x - at.x) * uSide;
+    var ss = at.sc + (sp.sc - at.sc) * Math.max(uUp, uSide);
+    var stage = DLV.p >= DLV_UP * 0.6;
+    var side = uSide > 0.35 ? sp.face : tg.side;
+    DLV.active = true;
+    return { x: xx, y: yy, sc: ss, side: side, stage: stage, done: DLV.p >= DLV_UP + DLV_SIDE };
+  }
   function drawSantaLayer(dt) {
     if (!santaCv || !santaOn) return;
     var c = santaCtx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, H);
@@ -2128,19 +2233,29 @@
     var st = (tapReact && !RM) ? stepTap(tg, tapReact) : santaState(tg, RM ? 0 : santaClock);
     var y = RM ? (CELEB ? tg.y1 : tg.S) : st.y;
     var at = pathAt(tg, y);
+    var dv = dlvApply(tg, santaPose && !RM ? { mode: 'pose' } : st, y, at);
+    at = { x: dv.x, rope: at.rope, sc: dv.sc }; y = dv.y;
     santaPos.x = at.x; santaPos.y = y;
-    santaCur = { x: at.x, y: y, side: tg.side, sc: at.sc, mode: RM ? (CELEB ? 'cheer' : 'climb') : ((st.mode === 'cheer' && SC && SC.give && petOn) ? 'give' : st.mode), S: tg.S, y1: tg.y1, y0: tg.y0, f: tg.f, rope: at.rope, path: tg.path, gutter: tg.gutter };
+    santaCur = { x: at.x, y: y, side: dv.side, sc: at.sc, stage: dv.stage, mode: RM ? (CELEB ? 'cheer' : 'climb') : ((st.mode === 'cheer' && SC && SC.give && petOn) ? 'give' : st.mode), S: tg.S, y1: tg.y1, y0: tg.y0, f: tg.f, rope: at.rope, path: tg.path, gutter: tg.gutter };
     climbAnim.y = y; climbAnim.mode = santaCur.mode; climbAnim.S = tg.S; climbAnim.top = tg.y1; climbAnim.P = st.P;
     if (santaPose && !RM) santaCur.mode = 'pose';
+    /* 上の段にいるサンタは「メリークリスマス！」の帯（z-index 10003）より手前に描いて、スマホでも全身が見えるようにする */
+    var wantZ = dv.stage ? '10004' : '9999';
+    if (santaCv.style.zIndex !== wantZ) santaCv.style.zIndex = wantZ;
     drawRope(c, tg);
     if (santaCur.mode === 'pose') {
       if (santaPose.kind === 'high') { drawCheerFX(c, at.x, y, santaPose.t * 2); drawCheerFX(c, at.x, y - 8, santaPose.t * 2 + 1.7); }
+      if (dv.stage) { c.save(); c.translate(at.x, y); drawPoseSanta(c, santaPose.t, dv.side, at.sc, santaPose.kind); c.restore(); syncSantaHit(); return; }
       c.save(); c.translate(at.x, y); drawPoseSanta(c, santaPose.t, tg.side, at.sc, santaPose.kind); c.restore();
       syncSantaHit(); return;
     }
     if ((st.mode === 'cheer' || st.mode === 'arrive') && !RM) drawCheerFX(c, at.x, y, santaClock);
     c.save(); c.translate(at.x, y);
-    drawSantaFig(c, true, (tapReact && !RM) ? tapReact.t : santaClock, tg.side, santaCur.mode, st.ph, at.sc * ((santaCur.mode === 'lie' || santaCur.mode === 'wait') ? lieFit(santaCur) : 1));
+    if (dv.stage && !(tapReact && tapReact.kind === 'fall' && (st.mode === 'slip' || st.mode === 'lie' || st.mode === 'wait' || st.mode === 'shake' || st.mode === 'stand'))) {
+      if (santaCur.mode === 'angry') drawAngrySanta(c, tapReact ? tapReact.t : santaClock, dv.side, at.sc);
+      else if (tapReact && tapReact.kind !== 'fall') drawSantaFig(c, true, tapReact.t, dv.side, santaCur.mode, st.ph, at.sc);
+      else drawSantaStage(c, (tapReact && !RM) ? tapReact.t : santaClock, dv.side, santaCur.mode, at.sc);
+    } else drawSantaFig(c, true, (tapReact && !RM) ? tapReact.t : santaClock, tg.side, santaCur.mode, st.ph, at.sc * ((santaCur.mode === 'lie' || santaCur.mode === 'wait') ? lieFit(santaCur) : 1));
     c.restore();
     drawSceneBox(c);
     syncSantaHit();
@@ -2196,9 +2311,17 @@
     if (!santaCur) return null;
     var q = santaCur, sc = q.sc, back = 27 * sc + 2, front = 13 * sc + 2;
     if (q.mode === 'angry' || q.mode === 'pose') { var aw = 13 * sc + 2; return { left: q.x - aw, right: q.x + aw, top: q.y - 52 * sc - 2, bottom: q.y + 6 * sc + 2 }; }
+    if (q.stage && q.mode !== 'lie' && q.mode !== 'wait' && q.mode !== 'slip') { var sw = 22 * sc + 2; return { left: q.x - sw, right: q.x + sw, top: q.y - 50 * sc - 2, bottom: q.y + 4 * sc + 2 }; }
     if (q.mode === 'lie' || q.mode === 'wait') { sc = sc * lieFit(q); back = 42 * sc + 2; var l0 = q.side < 0 ? q.x - back : q.x - front, r0 = q.side < 0 ? q.x + front : q.x + back; return { left: l0, right: r0, top: q.y - 24 * sc - 2, bottom: q.y + 8 * sc + 2 }; }
     var l = q.side < 0 ? q.x - back : q.x - front, r = q.side < 0 ? q.x + front : q.x + back;
     return { left: l, right: r, top: q.y - 50 * sc - 2, bottom: q.y + 4 * sc + 2 };
+  }
+  /* Santa standing on the pets' row (front view), holding out / throwing the present while giving */
+  function drawSantaStage(c, t, face, mode, scl) {
+    c.save();
+    var give = mode === 'give' && SC;
+    drawPoseSanta(c, t, face, scl, give ? 'mid' : 'ask');
+    c.restore();
   }
   function drawSantaOnPets(c) {
     if (!(GIFT && petOn)) return;
