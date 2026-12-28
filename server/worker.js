@@ -3,6 +3,16 @@
 const ORIGINS = ['https://nikkukyuu-code.github.io'];
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const DIFFS = ['beginner', 'intermediate', 'advanced', 'serious', 'shinken'];
+// 2026-12-29 神剣勝負 ranking reset — NON-DESTRUCTIVE: nothing is deleted or updated in D1.
+// Public difficulty 'shinken' is stored under the internal key 'shinken_v2' from the reset on, so the
+// 神剣勝負 board starts empty while every pre-reset row stays in D1 untouched (history / backup).
+// Games started (token issued) or finished before the reset are not recorded on the new board, so
+// pre-reset records resent later (saved results, old tokens, local-best migration) cannot refill it.
+const SHINKEN_DB = 'shinken_v2';
+const SHINKEN_RESET_AT = Date.UTC(2026, 11, 28, 18, 0, 0); // 2026-12-29 03:00:00 JST
+const dbDiff = (d) => (d === 'shinken' ? SHINKEN_DB : d);
+const pubDiff = (d) => (d === SHINKEN_DB ? 'shinken' : d);
+const MEDAL_DIFFS = ['beginner', 'intermediate', 'advanced', 'serious', SHINKEN_DB];
 const MIN_WALL_SEC = 10, MAX_AGE_SEC = 6 * 3600, MIN_MS = 2000, MS_PER_MOVE = 150, MIN_MOVES = 3;
 const SEAL_SECRET = 'SET_AT_DEPLOY'; // real value only in the deployed Worker (also embedded obfuscated in the client)
 const TOK_PLAYER_H = 40, TOK_IP_H = 80, REG_IP_H = 10, TOP = 100;
@@ -122,7 +132,7 @@ export default {
         if (x.results[0].c >= TOK_PLAYER_H || y.results[0].c >= TOK_IP_H) return E(q, 'rate', '対局回数が多すぎます（1時間あたりの上限）', 429);
         const token = rnd(16);
         await env.DB.batch([
-          env.DB.prepare('INSERT INTO tokens (token, player_id, ip, difficulty, issued_at) VALUES (?,?,?,?,?)').bind(token, p.id, ip, b.difficulty, now),
+          env.DB.prepare('INSERT INTO tokens (token, player_id, ip, difficulty, issued_at) VALUES (?,?,?,?,?)').bind(token, p.id, ip, dbDiff(b.difficulty), now),
           env.DB.prepare("DELETE FROM tokens WHERE issued_at < ? AND token NOT LIKE 'late:%'").bind(now - 2 * 86400e3)]);
         return J(q, { ok: true, token });
       }
@@ -146,9 +156,11 @@ export default {
           if (prevLid) {
             if (prevLid.player_id !== p.id) return E(q, 'id', 'この記録は既に登録されています', 409);
             const rr = await rankOf(env, prevLid.difficulty, p.id);
-            return J(q, { ok: true, difficulty: prevLid.difficulty, updated: false, ms: prevLid.ms, best: rr.best, rank: rr.rank, duplicate: true });
+            rr.rank = prevLid.difficulty === 'shinken' ? null : rr.rank;
+            return J(q, { ok: true, difficulty: pubDiff(prevLid.difficulty), updated: false, ms: prevLid.ms, best: rr.best, rank: rr.rank, duplicate: true });
           }
           if (dur < MIN_WALL_SEC * 1000 || dur > LATE_MAX_DUR_MS) return E(q, 'time', '対局時間が不正です', 422);
+          if (b.difficulty === 'shinken' && ended < SHINKEN_RESET_AT) return E(q, 'expired', '初期化前の神剣勝負の記録は登録されません', 422);
           if (ended > now + LATE_SKEW_MS || now - ended > (b.difficulty === 'shinken' ? 30 * 86400e3 : LATE_MAX_AGE_MS)) return E(q, 'expired', '登録の期限切れです', 422);
           if (moves < MIN_MOVES) return E(q, 'moves', '手数が少なすぎます', 422);
           if (ms < MIN_MS || ms < moves * MS_PER_MOVE) return E(q, 'cap', '記録が速すぎます', 422);
@@ -159,12 +171,13 @@ export default {
             env.DB.prepare('SELECT COUNT(*) c FROM late_ids WHERE ip = ? AND created_at > ?').bind(ip, hr)]);
           if (la.results[0].c >= TOK_PLAYER_H || lc.results[0].c >= TOK_IP_H) return E(q, 'rate', '対局回数が多すぎます（1時間あたりの上限）', 429);
           try {
-            await env.DB.prepare('INSERT INTO late_ids (lid, player_id, difficulty, ms, ended_at, created_at, ip) VALUES (?,?,?,?,?,?,?)').bind(b.lid, p.id, b.difficulty, ms, Math.min(ended, now), now, ip).run();
+            await env.DB.prepare('INSERT INTO late_ids (lid, player_id, difficulty, ms, ended_at, created_at, ip) VALUES (?,?,?,?,?,?,?)').bind(b.lid, p.id, dbDiff(b.difficulty), ms, Math.min(ended, now), now, ip).run();
           } catch (e) {
-            if (/UNIQUE/i.test(String(e && e.message))) { const rr = await rankOf(env, b.difficulty, p.id); return J(q, { ok: true, difficulty: b.difficulty, updated: false, ms, best: rr.best, rank: rr.rank, duplicate: true }); }
+            if (/UNIQUE/i.test(String(e && e.message))) { const rr = await rankOf(env, dbDiff(b.difficulty), p.id); return J(q, { ok: true, difficulty: b.difficulty, updated: false, ms, best: rr.best, rank: rr.rank, duplicate: true }); }
             throw e;
           }
-          const rec = await recordBest(env, p.id, b.difficulty, ms, Math.min(ended, now));
+          const dl = dbDiff(b.difficulty);
+          const rec = await recordBest(env, p.id, dl, ms, Math.min(ended, now));
           return J(q, { ok: true, difficulty: b.difficulty, updated: rec.updated, ms, best: rec.best, rank: rec.rank, late: true });
         }
         const o = await openSeal(b.token, b);
@@ -177,7 +190,7 @@ export default {
           if (lidOk(b.lid)) {
             await ensureLate(env);
             const pl = await env.DB.prepare('SELECT player_id, difficulty, ms FROM late_ids WHERE lid = ?').bind(b.lid).first();
-            if (pl && pl.player_id === p.id) { const rr = await rankOf(env, pl.difficulty, p.id); return J(q, { ok: true, difficulty: pl.difficulty, updated: false, ms: pl.ms, best: rr.best, rank: rr.rank, duplicate: true }); }
+            if (pl && pl.player_id === p.id) { const rr = await rankOf(env, pl.difficulty, p.id); return J(q, { ok: true, difficulty: pubDiff(pl.difficulty), updated: false, ms: pl.ms, best: rr.best, rank: pl.difficulty === 'shinken' ? null : rr.rank, duplicate: true }); }
           }
           return E(q, 'token', 'トークンが無効か使用済みです', 409);
         }
@@ -188,6 +201,8 @@ export default {
         if (moves < MIN_MOVES) return E(q, 'moves', '手数が少なすぎます', 422);
         if (ms < MIN_MS || ms < moves * MS_PER_MOVE) return E(q, 'cap', '記録が速すぎます', 422);
         if (ms > wall + 2000) return E(q, 'time', '対局時間と記録が一致しません', 422);
+        // Pre-reset 神剣勝負 games: tokens issued by the old code carry 'shinken' (new code issues 'shinken_v2').
+        if (t.difficulty === 'shinken') return E(q, 'expired', '初期化前の神剣勝負の記録は登録されません', 422);
         const d = t.difficulty;
         if (lidOk(b.lid)) {
           // Remember this game's lid so a later tokenless resend of the same game cannot record it a second time.
@@ -198,24 +213,25 @@ export default {
         if (updated) await env.DB.prepare('INSERT INTO bests (player_id, difficulty, ms, at) VALUES (?,?,?,?) ON CONFLICT(player_id, difficulty) DO UPDATE SET ms = excluded.ms, at = excluded.at').bind(p.id, d, ms, now).run();
         const best = updated ? ms : prev.ms;
         const r = await env.DB.prepare('SELECT COUNT(*) c FROM bests WHERE difficulty = ? AND (ms < ? OR (ms = ? AND at < (SELECT at FROM bests WHERE player_id = ? AND difficulty = ?)))').bind(d, best, best, p.id, d).first();
-        return J(q, { ok: true, difficulty: d, updated, ms, best, rank: r.c + 1 });
+        return J(q, { ok: true, difficulty: pubDiff(d), updated, ms, best, rank: r.c + 1 });
       }
       if (path === '/ranking' && q.method === 'GET') {
-        const d = DIFFS.includes(url.searchParams.get('difficulty')) ? url.searchParams.get('difficulty') : 'serious';
+        const pub = DIFFS.includes(url.searchParams.get('difficulty')) ? url.searchParams.get('difficulty') : 'serious';
+        const d = dbDiff(pub);
         const me = url.searchParams.get('id') || '';
         const { results } = await env.DB.prepare(BOARD + ' LIMIT 5000').bind(d).all();
         const top = results.slice(0, TOP).map((r, i) => ({ rank: i + 1, id: r.player_id, nickname: r.nickname, ms: r.ms, at: r.at }));
         let mine = null;
         if (me) { const i = results.findIndex((r) => r.player_id === me); if (i >= 0) mine = { rank: i + 1, ms: results[i].ms, at: results[i].at }; }
-        return J(q, { ok: true, difficulty: d, total: results.length, top, me: mine });
+        return J(q, { ok: true, difficulty: pub, total: results.length, top, me: mine });
       }
       if (path === '/medals' && q.method === 'GET') {
         const ids = (url.searchParams.get('ids') || '').split(',').map((s) => s.trim()).filter((s) => /^g[0-9a-f]{24}$/.test(s)).slice(0, 4);
         const out = {}; for (const id of ids) out[id] = { medals: [] };
         if (ids.length) {
           const ph = ids.map(() => '?').join(',');
-          const { results } = await env.DB.prepare(`WITH r AS (SELECT player_id, difficulty, ms, ROW_NUMBER() OVER (PARTITION BY difficulty ORDER BY ms ASC, at ASC, player_id ASC) rn FROM bests) SELECT * FROM r WHERE rn <= 3 AND player_id IN (${ph})`).bind(...ids).all();
-          for (const r of results) out[r.player_id].medals.push({ difficulty: r.difficulty, rank: r.rn, ms: r.ms });
+          const { results } = await env.DB.prepare(`WITH r AS (SELECT player_id, difficulty, ms, ROW_NUMBER() OVER (PARTITION BY difficulty ORDER BY ms ASC, at ASC, player_id ASC) rn FROM bests WHERE difficulty IN (${MEDAL_DIFFS.map((x) => `'${x}'`).join(',')})) SELECT * FROM r WHERE rn <= 3 AND player_id IN (${ph})`).bind(...ids).all();
+          for (const r of results) out[r.player_id].medals.push({ difficulty: pubDiff(r.difficulty), rank: r.rn, ms: r.ms });
           const n = await env.DB.prepare(`SELECT id, nickname FROM players WHERE id IN (${ph})`).bind(...ids).all();
           for (const r of n.results) out[r.id].nickname = r.nickname;
         }
