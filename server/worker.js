@@ -2,7 +2,7 @@
 // own-turn time to WIN vs COM, ascending, top 100. Medals = current 1〜3位 per difficulty.
 const ORIGINS = ['https://nikkukyuu-code.github.io'];
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-const DIFFS = ['beginner', 'intermediate', 'advanced', 'serious'];
+const DIFFS = ['beginner', 'intermediate', 'advanced', 'serious', 'shinken'];
 const MIN_WALL_SEC = 10, MAX_AGE_SEC = 6 * 3600, MIN_MS = 2000, MS_PER_MOVE = 150, MIN_MOVES = 3;
 const SEAL_SECRET = 'SET_AT_DEPLOY'; // real value only in the deployed Worker (also embedded obfuscated in the client)
 const TOK_PLAYER_H = 40, TOK_IP_H = 80, REG_IP_H = 10, TOP = 100;
@@ -149,7 +149,7 @@ export default {
             return J(q, { ok: true, difficulty: prevLid.difficulty, updated: false, ms: prevLid.ms, best: rr.best, rank: rr.rank, duplicate: true });
           }
           if (dur < MIN_WALL_SEC * 1000 || dur > LATE_MAX_DUR_MS) return E(q, 'time', '対局時間が不正です', 422);
-          if (ended > now + LATE_SKEW_MS || now - ended > LATE_MAX_AGE_MS) return E(q, 'expired', '登録の期限切れです', 422);
+          if (ended > now + LATE_SKEW_MS || now - ended > (b.difficulty === 'shinken' ? 30 * 86400e3 : LATE_MAX_AGE_MS)) return E(q, 'expired', '登録の期限切れです', 422);
           if (moves < MIN_MOVES) return E(q, 'moves', '手数が少なすぎます', 422);
           if (ms < MIN_MS || ms < moves * MS_PER_MOVE) return E(q, 'cap', '記録が速すぎます', 422);
           if (ms > dur + 2000) return E(q, 'time', '対局時間と記録が一致しません', 422);

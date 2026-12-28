@@ -27,11 +27,11 @@
 })();
 </script>
 <meta charset="UTF-8" />
-<script>window.NK_I18N_CFG={"base": "../", "anchors": [[".start-title", "prepend"]], "skip": ".piece,.hand-piece,.board,.sr-piece"};</script><script src="../i18n/i18n.js?v=20261224154304"></script>
+<script>window.NK_I18N_CFG={"base": "../", "anchors": [[".start-title", "prepend"]], "skip": ".piece,.hand-piece,.board,.sr-piece"};</script><script src="../i18n/i18n.js?v=20261228121215"></script>
 <!--nk-autoupdate--><script>
 /* 自動更新: 新しい版が公開されたら、安全なとき（タイトル画面など・試合中でない）だけ自動で読み込み直す。記録(localStorage)には触れない。 */
 (function () {
-  var PAGE_LABEL = '2026-12-24 15:43:04';
+  var PAGE_LABEL = '2026-12-28 12:12:15';
   var URL = '/shogi/version.json', KEY = 'nkReloadFor:shogi', EVERY = 60;
   function safe() { try { return !!(document.querySelector('.start-overlay') && !document.querySelector('.net-overlay, .nick-overlay, .start-cinematic, .rank-overlay, .end-overlay, .promo-dialog, .rp-player:not([hidden]), .rp-menu:not([hidden])') && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))); } catch (e) { return false; } }
   var busy = false;
@@ -2661,7 +2661,7 @@ header.top .status { min-width: 0; overflow: hidden; }
   } catch (e) {}
 })();
 </script>
-<script defer src="../nk-deco.js?v=20261224154304" data-hide=".rp-player:not([hidden]),.rp-menu:not([hidden])" data-show=".start-overlay,.rank-overlay" data-pets=".start-overlay" data-hat=".start-title|.rank-head h2" data-rank=".rank-overlay" data-anchor=".start-title"></script>
+<script defer src="../nk-deco.js?v=20261228121215" data-hide=".rp-player:not([hidden]),.rp-menu:not([hidden])" data-show=".start-overlay,.rank-overlay" data-pets=".start-overlay" data-hat=".start-title|.rank-head h2" data-rank=".rank-overlay" data-anchor=".start-title"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -3936,6 +3936,12 @@ if (!window.__fitJustMarkResize) { window.__fitJustMarkResize = 1; addEventListe
     try { olRankPendingBox(overlay, () => { if (overlay.isConnected && overlay.querySelector(".rank-tab.on")) { /* reload current board */ const d = overlay.querySelector(".rank-tab.on").getAttribute("data-diff"); overlay.remove(); void showRanking(highlightAt, d); } }); } catch (e) {}
     const meEl = overlay.querySelector("#rank-me");
     {
+      if (viewDiff === "shinken") {
+        try { await Promise.race([olMigrateLocalShinken(), wait(4000)]); } catch (e) {}
+        if (!overlay.isConnected) return;
+      } else {
+        olMigrateLocalShinken().catch(() => {});
+      }
       const r = await olApi("/ranking?difficulty=" + viewDiff + (onlineRankPid() ? "&id=" + onlineRankPid() : ""));
       if (!overlay.isConnected) return;
       if (r.ok && (!r.difficulty || r.difficulty === viewDiff)) {
@@ -4188,8 +4194,44 @@ return __sealFn;})();
     if (anchor) anchor.insertAdjacentElement("afterend", box); else card.appendChild(box);
     void run();
   }
+  // Existing local shinken best record -> one-time automatic upload to online shinken ranking
+  var OL_SHINKEN_MIGRATED = "shogi-shinken-migrated-v1";
+  var olShinkenMigrating = null;
+  function olMigrateLocalShinken() {
+    if (olShinkenMigrating) return olShinkenMigrating;
+    olShinkenMigrating = (async () => {
+      try {
+        const local = await loadRanks("shinken");
+        if (!local || !local.length) return { migrated: 0 };
+        const best = local[0];
+        const ms = best && typeof best.ms === "number" ? Math.round(best.ms) : 0;
+        if (ms < 2000) return { migrated: 0 };
+        const now = Date.now();
+        const at = (typeof best.at === "number" && best.at > 0 && best.at <= now) ? Math.round(best.at) : now;
+        const sig = `${ms}|${at}`;
+        if (olGet(OL_SHINKEN_MIGRATED) === sig) return { migrated: 0, already: true };
+        const hBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("local-shinken|" + sig));
+        const lid = [...new Uint8Array(hBuf)].slice(0, 12).map((x) => x.toString(16).padStart(2, "0")).join("");
+        if (!olGet(OL_ID) && best.name && !localStorage.getItem(MY_NAME_KEY)) {
+          olStoreName(normalizeNick(best.name));
+        }
+        const dur = Math.max(10000, Math.min(6 * 3600e3, ms));
+        const item = { lid, diff: "shinken", ms, moves: 3, dur, ended: at, at, token: null, pid: null };
+        const res = await olSendItem(item, true);
+        if (res.state === "sent" || res.state === "drop") {
+          olSet(OL_SHINKEN_MIGRATED, sig);
+          return { migrated: res.state === "sent" ? 1 : 0, r: res.r };
+        }
+        return { migrated: 0, failed: true };
+      } catch (e) { return { migrated: 0, failed: true }; }
+    })();
+    return olShinkenMigrating.finally(() => { olShinkenMigrating = null; });
+  }
   // Next visit / connection back: retry quietly
-  function olAutoRetry() { if (olPendingList().length) olRetryPending().catch(() => {}); }
+  function olAutoRetry() {
+    if (olPendingList().length) olRetryPending().catch(() => {});
+    olMigrateLocalShinken().catch(() => {});
+  }
   setTimeout(olAutoRetry, 2500);
   window.addEventListener("online", olAutoRetry);
   var OL_DIFF_JA = { beginner: "初級", intermediate: "中級", advanced: "上級", serious: "真剣", shinken: "神剣勝負" };
@@ -4331,7 +4373,7 @@ return __sealFn;})();
   }
   var olVsKey = "";
   window.__shogiShowPeerMedals = (p) => showPeerMedals(p);
-  window.__shogiOnline = { begin: onlineBegin, submit: onlineSubmit };
+  window.__shogiOnline = { begin: onlineBegin, submit: onlineSubmit, retryPending: olRetryPending, migrateShinken: olMigrateLocalShinken };
   async function showPeerMedals(peer) {
     if (!peer || !peer.pid && !peer.nick) return;
     const key = (peer.pid || "") + "|" + (peer.nick || "");
@@ -5036,7 +5078,8 @@ return __sealFn;})();
       if (!ol) return;
       const diffNow = settings.difficulty;
       const myEl = root.querySelector("#start-myrank");
-      void olApi("/ranking?difficulty=" + diffNow + (onlineRankPid() ? "&id=" + onlineRankPid() : ""), { timeout: 4000 }).then((r) => {
+      const __shinkenPrep = diffNow === "shinken" ? Promise.race([olMigrateLocalShinken(), wait(3000)]).catch(() => {}) : Promise.resolve();
+      void __shinkenPrep.then(() => olApi("/ranking?difficulty=" + diffNow + (onlineRankPid() ? "&id=" + onlineRankPid() : ""), { timeout: 4000 })).then((r) => {
         if (!ol.isConnected || settings.difficulty !== diffNow) return;
         const rMatch = r.ok && (!r.difficulty || r.difficulty === diffNow);
         if (myEl) { myEl.textContent = rMatch ? `あなた（${OL_DIFF_JA[diffNow]}）：${olRankText(r.total, r.me && r.me.rank)}` : ""; myEl.classList.toggle("in", !!(rMatch && r.me)); }
@@ -5712,7 +5755,7 @@ return __sealFn;})();
       </div>
       <a class="start-transfer" id="btn-transfer" href="/transfer/?from=/shogi/game/">🔄 引き継ぎ<small>（機種変更・データ移行）</small></a>
       <a class="save-note dl-note" id="save-note" href="/transfer/?from=/shogi/game/"><b class="dl-h">⚠ 記録が消えることがあります：</b><span class="dl-li">・iPhoneのSafariで7日くらい遊ばなかったとき</span><span class="dl-li">・ブラウザの履歴やデータを消したとき</span><span class="dl-li">・プライベートモードで遊んだとき</span><span class="dl-p dl-home">📱 iPhoneは「ホーム画面に追加」して遊ぶと消えにくくなります</span><span class="dl-p">スマホを買い替える前に「引き継ぎ」ボタンで引き継ぎIDを発行してメモしてください（IDと数字だけで戻せます）。<span class="easy-link">かんたんな方法はこちら ›</span></span></a>
-      <p class="start-ver"><span id="visit-count"></span><span id="battle-count" hidden></span><span class="ver-pre" style="white-space:nowrap">バージョン <span id="app-version">2026-12-24 15:43:04</span></span></p>
+      <p class="start-ver"><span id="visit-count"></span><span id="battle-count" hidden></span><span class="ver-pre" style="white-space:nowrap">バージョン <span id="app-version">2026-12-28 12:12:15</span></span></p>
       <div class="start-foot">
         <button type="button" class="home-link start-home share-btn" data-share-btn data-share-title="7GET将棋" data-share-text="ブラウザゲーム「7GET将棋」 ほかのゲームもこちらから遊べます">共有</button>
         <label class="sound-toggle"><input type="checkbox" id="chk-sound" />\u97F3</label>
@@ -6987,8 +7030,8 @@ return __sealFn;})();
     };
   }
 
-    var SHOGI_VERSION_LABEL = "2026-12-24 15:43:04";
-  var SHOGI_BUILD_TIME = 1798094584489;
+    var SHOGI_VERSION_LABEL = "2026-12-28 12:12:15";
+  var SHOGI_BUILD_TIME = 1798427535094;
   (function paintShogiVersion() {
     var el = document.getElementById("app-version");
     if (el) el.textContent = SHOGI_VERSION_LABEL;
